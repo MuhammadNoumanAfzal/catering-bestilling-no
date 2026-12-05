@@ -5,7 +5,7 @@ import { hydrateRatingsForItems } from "../../../utils/ratingHydrator";
 import { fetchVendorProfiles } from "../../vendor/api/vendorService";
 import { filterVendorsByLocation } from "../../vendor";
 
-export async function fetchHomeContent(filters = {}, signal) {
+export async function fetchHomeContent(filters = {}, signal, onInitialData) {
   const hasLocationSearch = Boolean(filters.postCode || filters.areaName);
   const response = await graphqlRequest({
     query: FETCH_HOME_DATA_QUERY,
@@ -17,6 +17,7 @@ export async function fetchHomeContent(filters = {}, signal) {
     signal,
   });
   const mapped = mapHomeResponse(response);
+  if (!signal?.aborted) onInitialData?.(mapped);
   let fallbackAllVendors = mapped.allVendors || [];
 
   const shouldLoadFallbackVendors =

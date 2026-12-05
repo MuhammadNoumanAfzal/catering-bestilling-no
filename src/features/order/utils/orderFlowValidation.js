@@ -239,6 +239,7 @@ export function validateCheckoutForm({ formState, checkoutType, carts = [], t })
   const translate = typeof t === "function" ? t : null;
   const message = (key, fallback, options) =>
     translate ? translate(`orderValidation.${key}`, { defaultValue: fallback, ...options }) : fallback;
+  if (formState && ['deliveryCountryCode','invoiceCountryCode'].some(key => formState[key] != null && formState[key] !== 'NO')) return message('norwayOnly','We only accept addresses in Norway.');
   const commonError = validateOrderSummaryBasics({
     deliveryDate: formState.date,
     deliveryTime: formState.time,

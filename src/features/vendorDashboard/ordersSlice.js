@@ -81,6 +81,7 @@ const FETCH_CLIENT_ORDERS_QUERY = `
             status
           }
           pendingModificationRequest {
+            requestedBy outstandingGap paymentExpiresAt paymentAdjustmentState requiresCustomerReauthorization customerReauthorizationUrl appliedAt
             id
             status
           }
@@ -89,6 +90,7 @@ const FETCH_CLIENT_ORDERS_QUERY = `
             status
           }
           latestModificationRequest {
+            requestedBy outstandingGap paymentExpiresAt paymentAdjustmentState requiresCustomerReauthorization customerReauthorizationUrl appliedAt
             id
             status
           }
@@ -112,6 +114,8 @@ const FETCH_CLIENT_ORDER_DETAIL_QUERY = `
         createdOn
       }
       canModify
+      modificationCutoff
+      modificationIneligibilityReason
       invoiceRevision
       finalPrice
       canceledAt
@@ -263,6 +267,7 @@ const FETCH_CLIENT_ORDER_DETAIL_QUERY = `
         }
       }
       pendingModificationRequest {
+            requestedBy outstandingGap paymentExpiresAt paymentAdjustmentState requiresCustomerReauthorization customerReauthorizationUrl appliedAt
         id
         status
         reason
@@ -294,6 +299,7 @@ const FETCH_CLIENT_ORDER_DETAIL_QUERY = `
         }
       }
       latestModificationRequest {
+            requestedBy outstandingGap paymentExpiresAt paymentAdjustmentState requiresCustomerReauthorization customerReauthorizationUrl appliedAt
         id
         status
         createdOn
@@ -462,13 +468,6 @@ const PENDING_VENDOR_ADJUSTMENT_STATUSES = new Set([
   "PENDING_CUSTOMER_APPROVAL",
 ]);
 
-const REJECTED_VENDOR_ADJUSTMENT_STATUSES = new Set([
-  "REJECTED",
-  "DECLINED",
-  "CANCELED",
-  "CANCELLED",
-]);
-
 const PENDING_CLIENT_MODIFICATION_STATUSES = new Set(["PENDING", "PENDING_VENDOR_APPROVAL"]);
 
 function hasOpenPendingVendorAdjustment(node) {
@@ -497,21 +496,10 @@ function hasOpenPendingClientModification(node) {
   return PENDING_CLIENT_MODIFICATION_STATUSES.has(requestStatus);
 }
 
-function hasRejectedVendorAdjustment(node) {
-  const latestStatus = `${node?.latestVendorAdjustment?.status ?? ""}`
-    .trim()
-    .toUpperCase();
-
-  return REJECTED_VENDOR_ADJUSTMENT_STATUSES.has(latestStatus);
-}
-
 function resolveClientDisplayStatus(node, isModified) {
+  if (["CANCELED", "CANCELLED", "REJECTED"].includes(String(node?.status || "").toUpperCase())) return "Canceled";
   if (isModified) {
     return "Modified";
-  }
-
-  if (hasRejectedVendorAdjustment(node)) {
-    return "Canceled";
   }
 
   const aliases = {
@@ -796,7 +784,10 @@ export const fetchClientOrderDetail = createAsyncThunk(
           deliveryFee: formatAmount(orderNode.pricing?.deliveryFee ?? orderNode.deliveryFee),
           tipAmount: formatAmount(orderNode.pricing?.tipAmount || orderNode.tipAmount),
           status: resolveClientDisplayStatus(orderNode, hasPendingChanges),
-          canModify: orderNode.canModify !== false,
+          canModify: orderNode.canModify === true,
+          modificationCutoff:orderNode.modificationCutoff || null,
+          modificationIneligibilityReason:orderNode.modificationIneligibilityReason || "",
+          invoiceRevision:orderNode.invoiceRevision,
           isModified: hasPendingChanges,
           orderedDate: formatDate(orderNode.createdOn),
           deliveredDate: formatDate(draftOverride?.eventDate || orderNode.eventDate),

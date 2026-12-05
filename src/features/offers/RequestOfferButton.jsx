@@ -48,7 +48,7 @@ export default function RequestOfferButton({vendor,menu,summary,items,eligible=t
    }
    await offerRequest('create',{input:{...input,idempotencyKey:keys.current.get(signature)}});
    dialog.current?.close();setOpen(false);setMessage('');setTarget('');setError('');button.current?.focus();
-   void showOfferSuccessToast(text('Your offer request was sent successfully.','Tilbudsforesp\u00f8rselen er sendt.'));
+   void showOfferSuccessToast(text('Offer request sent. A confirmation email will be sent to your inbox.','Tilbudsforesp\u00f8rselen er sendt. En bekreftelse sendes til e-postadressen din.'));
   }
   catch(err){setError(offerError(err,text));}finally{pending.current=false;setBusy(false);}
  }

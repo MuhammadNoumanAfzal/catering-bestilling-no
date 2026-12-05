@@ -84,6 +84,7 @@ function OfferWorkspace() {
      const checkoutError=new Error('Offer accepted, but checkout could not be prepared.',{cause});
      checkoutError.code='OFFER_CHECKOUT_PREPARATION_FAILED';checkoutError.actionConfirmed=true;throw checkoutError;
     }
+    void showOfferSuccessToast(text('Offer accepted. Complete checkout and payment to confirm your order.','Tilbudet er godtatt. Fullf\u00f8r bestilling og betaling for \u00e5 bekrefte ordren.'));
     navigate('/checkout/private?offerRequest='+encodeURIComponent(result.id));
    }
    } catch(err) {

@@ -1,3 +1,5 @@
+import {paymentCapabilities} from '../../payments/paymentLifecycle.js';
+import {graphqlRequest} from '../../../lib/api/graphqlClient';
 import useOfferRestoration from '../../offers/useOfferRestoration';
 import { offerMatchesCheckout, restoreCatalogueSummary } from '../../offers/offerModel';
 import {paymentPagePath} from "../../payments/checkoutModel.js";
@@ -954,6 +956,13 @@ export function useCheckoutPage() {
     return nextErrors;
   };
   const handlePlaceOrder = async () => {
+    const paymentSupport = await paymentCapabilities(graphqlRequest);
+    if (paymentSupport.options && !['CARD','VIPPS','INVOICE'].includes(formState.paymentChoice)) {
+      setCheckoutErrorMessage(i18n.t('checkout.choosePaymentMethod', {defaultValue:'Please select a payment method before placing your order.'}));
+      document.getElementById('checkout-payment-preferences')?.scrollIntoView({behavior:'smooth',block:'center'});
+      document.getElementById('checkout-payment-method')?.focus({preventScroll:true});
+      return;
+    }
     if (isSubmittingOrder) return;
     const inlineErrors = getInlineFieldErrors();
     setFieldErrors(inlineErrors);

@@ -1,5 +1,5 @@
 export const MODIFICATION_PRICING_CONTEXT = `query ModificationPricingContext($id: ID!) {
- clientOrder(id:$id) { id status customerType customerPaymentStatus grandTotal currency personCount invoiceRevision
+ clientOrder(id:$id) { id status customerType customerPaymentStatus grandTotal currency personCount invoiceRevision canModify modificationCutoff modificationIneligibilityReason
  pricing {subtotal taxAmount deliveryFee addOnsTotal tipAmount grandTotal}
  vendor {id name slug}
  items {id productName quantity personCount addOnType selectedOptions specialInstructions product {id} selectedAddons {name quantity}}
@@ -34,14 +34,34 @@ export function notifyOrderChanged(orderId) {
 }
 
 export const ORDER_MODIFICATION_PREVIEW = `query OrderModificationPreview($orderId:ID!,$input:OrderModificationPreviewInput) {
- orderModificationPreview(orderId:$orderId,input:$input) {orderId currency currentTotal proposedTotal delta invoiceRevision isEligible eligibilityReason paymentAdjustmentState requiresCustomerReauthorization}
+ orderModificationPreview(orderId:$orderId,input:$input) {orderId currency currentTotal proposedTotal delta invoiceRevision expectedInvoiceRevision modificationCutoff cutoffDeadlinePassed isEligible eligibilityReason paymentAdjustmentState requiresCustomerReauthorization}
 }`;
+export const ORDER_MODIFICATION_PREVIEW_BREAKDOWN = ORDER_MODIFICATION_PREVIEW.replace('requiresCustomerReauthorization}', 'requiresCustomerReauthorization currentPersonCount proposedPersonCount currentSubtotal proposedSubtotal currentTax proposedTax currentDeliveryFee proposedDeliveryFee currentTip proposedTip guestCountAffectsPrice pricingExplanation items { orderItemId productId productName pricingType scalesWithGuestCount unitPrice quantity currentPersonCount proposedPersonCount currentLineTotal proposedLineTotal }}');
+// Both operations are read-only. Fall back only if the server rejects an unknown field.
+export async function fetchModificationPreview(send, variables) {
+ try {return await send({query:ORDER_MODIFICATION_PREVIEW_BREAKDOWN,variables});}
+ catch(error){if(!/cannot query field/i.test(String(error?.message||'')))throw error;return send({query:ORDER_MODIFICATION_PREVIEW,variables});}
+}
 export function buildOrderModificationPreviewInput(order, form) {
  const personCount=Number(form.personCount);
- if(!order?.id || !Number.isInteger(personCount) || personCount<1 || !/^\d{4}$/.test(form.postalCode?.trim()||"") || !form.address?.trim()) return null;
- return {personCount,deliveryPostalCode:form.postalCode.trim(),deliveryAddress:form.address.trim()};
+ if(!order?.id || !Number.isInteger(personCount) || personCount<1 || !/^\d{4}$/.test(form.postalCode?.trim()||"") || !form.address?.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(form.date||'') || !/^\d{2}:\d{2}(:\d{2})?$/.test(form.time||'') || !form.city?.trim()) return null;
+ return {personCount,deliveryPostalCode:form.postalCode.trim(),deliveryAddress:form.address.trim(),deliverySuite:String(form.addressLine2||'').trim(),deliveryCity:form.city.trim(),eventDate:form.date,eventTime:form.time};
 }
 export function orderModificationAmounts(preview, fallback) {
  const number=value=>value==null || value==="" || !Number.isFinite(Number(value))?null:Number(value);
- return {current:number(preview?.currentTotal ?? fallback),proposed:number(preview?.proposedTotal),delta:number(preview?.delta)};
+ const current=number(preview?.currentTotal ?? fallback), proposed=number(preview?.proposedTotal), delta=number(preview?.delta);
+ const valid=current!==null && current>=0 && proposed!==null && proposed>=0 && delta!==null && Math.abs((proposed-current)-delta)<=0.02;
+ return {current:current!==null && current>=0?current:null,proposed:valid?proposed:null,delta:valid?delta:null};
+}
+
+// An estimate must belong to the current authoritative order revision and total.
+export function previewMatchesOrder(preview, order) {
+ if(!preview || !order || !Number.isSafeInteger(order.invoiceRevision) || !Number.isSafeInteger(preview.expectedInvoiceRevision) || order.invoiceRevision!==preview.expectedInvoiceRevision)return false;
+ const current=Number(preview.currentTotal),total=Number(order.grandTotal);
+ return preview.currentTotal!=null && order.grandTotal!=null && Number.isFinite(current) && Number.isFinite(total) && Math.abs(current-total)<=0.01;
+}
+
+export function guestCountUnchangedTotalWarning(order, input, amounts) {
+ const oldCount=Number(order?.personCount),newCount=Number(input?.personCount);
+ return Number.isInteger(oldCount)&&oldCount>0&&Number.isInteger(newCount)&&newCount>0&&oldCount!==newCount&&amounts?.current!=null&&amounts?.proposed!=null&&Math.abs(amounts.proposed-amounts.current)<0.01;
 }

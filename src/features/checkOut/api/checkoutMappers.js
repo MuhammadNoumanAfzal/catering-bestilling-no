@@ -162,6 +162,8 @@ export function buildPlaceOrderPayload({ cart, checkoutType, formState }) {
     throw new Error(`Unable to resolve vendor id for ${cart.vendor.name}.`);
   }
 
+  if (['deliveryCountryCode','invoiceCountryCode'].some(key=>formState[key]!=null&&formState[key]!=='NO'))throw new Error('We only accept addresses in Norway.');
+  if (!/^\d{4}$/.test(String(formState.invoicePostalCode??'').trim()))throw new Error('A four-digit invoice postcode is required.');
   const items = buildOrderItems(cart.orderSummary.items, cart.orderSummary.personCount ?? formState.personCount, Boolean(cart.orderSummary.offer));
 
   if (items.length === 0) {

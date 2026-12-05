@@ -129,6 +129,7 @@ export default function HomePage() {
     featuredVendors,
     popularProducts,
     status,
+    error,
   } =
     useHomeData(appliedSearchFilters);
   const savedPostalCode = readSavedSettings()?.postCode;
@@ -224,16 +225,11 @@ export default function HomePage() {
 
     async function loadFoodTypes() {
       try {
-        const [items, filterOptions] = await Promise.all([
-          fetchFoodTypes(),
-          fetchBrowseFilterOptions(),
-        ]);
+        const items = await fetchFoodTypes();
 
         if (!isMounted) {
           return;
         }
-
-        setDietaryOptions(filterOptions.dietaryOptions || []);
 
         const mappedFoodTypes = items.map((item) => ({
           id: item.id || "",
@@ -266,6 +262,9 @@ export default function HomePage() {
     }
 
     loadFoodTypes();
+    fetchBrowseFilterOptions().then(options => {
+      if (isMounted) setDietaryOptions(options.dietaryOptions || []);
+    }).catch(() => {});
 
     return () => {
       isMounted = false;
@@ -531,6 +530,8 @@ return [
         showPreviewMenu={false}
       />
       <div ref={vendorResultsRef}>
+        {status === 'loading' && !filteredSearchedVendors.length && !filteredPopularVendors.length && !filteredFeaturedVendors.length && !filteredPopularProducts.length && <div role="status" className="mx-auto max-w-7xl px-4 py-8 sm:px-8 lg:px-20"><p className="mb-4 text-sm text-[#78695b]">{t('browse.updatingResults')}</p><div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{[0,1,2].map(item=><div key={item} aria-hidden="true" className="h-48 animate-pulse rounded-2xl bg-[#f5f0eb]" />)}</div></div>}
+        {status === 'failed' && error && !filteredSearchedVendors.length && !filteredPopularVendors.length && !filteredFeaturedVendors.length && !filteredPopularProducts.length && <p role="alert" className="mx-auto max-w-7xl px-4 py-8 text-center text-[#8a5642]">{t('home.loadError',{defaultValue:'We could not load the results. Please refresh the page.'})}</p>}
         {hasAppliedLocationSearch ? (
           <>
             {filteredSearchedVendors.length > 0 ? (

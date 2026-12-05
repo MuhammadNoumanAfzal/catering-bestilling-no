@@ -1,3 +1,4 @@
+import {preparePaymentPreferences} from '../../payments/paymentLifecycle.js';
 import { rememberOfferOrder } from '../../offers/offerPayment';
 import { assertOfferCheckout, fetchOfferCheckoutPreview } from '../../offers/offerCheckout';
 import {buildDinteroOrderInput} from "../../payments/dinteroClient.js";
@@ -108,7 +109,8 @@ export async function fetchCheckoutPreview({ cart, checkoutType, formState }) {
 
 async function placeSingleOrder({ cart, checkoutType, formState }) {
   const payload = buildPlaceOrderPayload({ cart, checkoutType, formState });
-  const variables = buildCreateOrderVariables(buildDinteroOrderInput({...payload,...assertOfferCheckout(cart,formState)}, window.location.origin));
+  const paymentPreferences = await preparePaymentPreferences(graphqlRequest,buildCheckoutPreviewPayload({cart,checkoutType,formState}),formState,checkoutType);
+  const variables = buildCreateOrderVariables(buildDinteroOrderInput({...payload,...assertOfferCheckout(cart,formState),...(paymentPreferences?{paymentPreferences}:{})}, window.location.origin));
   const response = await graphqlRequest({
     query: PLACE_DINTERO_ORDER_MUTATION,
     variables,

@@ -8,7 +8,8 @@ export default function CheckoutAddressFields({
   formState,
   updateField,
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const countryLabel = /^(no|nb|nn)/i.test(i18n.language) ? "Land" : "Country";
   const lineTwoLabel =
     mode === "corporate" ? t("checkout.suiteFloorOptional") : t("checkout.apartmentFloorOptional");
   const firstRowLabel = mode === "corporate" ? t("checkout.city") : t("checkout.postalCode");
@@ -19,6 +20,7 @@ export default function CheckoutAddressFields({
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
+      <CheckoutField label={countryLabel} value="Norway / Norge" readOnly autoComplete="country-name" className="sm:col-span-2" helperText={/^(no|nb|nn)/i.test(i18n.language) ? "Vi leverer kun i Norge." : "We deliver only within Norway."}/>
       <CheckoutField
         label={t("checkout.address")}
         value={formState[`${prefix}Address`]}
@@ -43,6 +45,7 @@ export default function CheckoutAddressFields({
         label={firstRowLabel}
         value={formState[firstRowKey]}
         name={firstRowKey}
+        type="text" inputMode={firstRowKey.endsWith("PostalCode") ? "numeric" : undefined} maxLength={firstRowKey.endsWith("PostalCode") ? 4 : undefined} pattern={firstRowKey.endsWith("PostalCode") ? "[0-9]{4}" : undefined}
         onChange={(event) => updateField(firstRowKey, event.target.value)}
         placeholder={
           mode === "corporate"
@@ -54,6 +57,7 @@ export default function CheckoutAddressFields({
         label={secondRowLabel}
         value={formState[secondRowKey]}
         name={secondRowKey}
+        type="text" inputMode={secondRowKey.endsWith("PostalCode") ? "numeric" : undefined} maxLength={secondRowKey.endsWith("PostalCode") ? 4 : undefined} pattern={secondRowKey.endsWith("PostalCode") ? "[0-9]{4}" : undefined}
         onChange={(event) => updateField(secondRowKey, event.target.value)}
         placeholder={
           mode === "corporate"

@@ -1,3 +1,4 @@
+import CheckoutPaymentPreferences from '../../payments/CheckoutPaymentPreferences.jsx';
 import OfferCheckoutNotice from '../../offers/OfferCheckoutNotice';
 import { Navigate } from "react-router-dom";
 import {
@@ -103,6 +104,7 @@ export default function CheckoutPage() {
                   </div>
                 ) : null}
 
+                <CheckoutPaymentPreferences carts={carts} checkoutType={normalizedType} formState={formState} updateField={updateField}/>
                 <ContactInfoSection
                   mode={normalizedType}
                   formState={formState}

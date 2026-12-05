@@ -1,3 +1,5 @@
+import {confirmationPaymentView} from '../utils/confirmationPaymentView.js';
+import ModificationSettlementNotice from '../components/ModificationSettlementNotice.jsx';
 import OrderPaymentSection from "../../payments/OrderPaymentSection.jsx";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -44,6 +46,7 @@ export default function OrderConfirmedPage() {
   const hasPendingVendorAdjustment =
     pendingVendorAdjustmentStatus === "PENDING" ||
     pendingVendorAdjustmentStatus === "PENDING_CUSTOMER_APPROVAL";
+  const {cancelled:cancelledOrder,awaiting:awaitingPayment,unverified:unverifiedPayment} = confirmationPaymentView(orderWorkflow,{loading:isWorkflowLoading,orderCount:placedOrderDraft?.placedOrders?.length || 0});
   const modifyButtonLabel = hasPendingModificationRequest
     ? t("orderConfirmed.requestPending")
     : t("orderConfirmed.modifyOrder");
@@ -65,11 +68,15 @@ export default function OrderConfirmedPage() {
           </div>
 
           <div className="px-5 py-5 text-center sm:px-6">
-            <OrderConfirmationHero />
+            <OrderConfirmationHero cancelledOrder={cancelledOrder} awaitingPayment={awaitingPayment} unverifiedPayment={unverifiedPayment} />
             {(placedOrderDraft?.placedOrders || []).map(order => <div key={order.orderId}><p className="mt-4 text-sm font-semibold">{order.vendorName}</p><OrderPaymentSection orderId={order.orderId} /></div>)}
+            <ModificationSettlementNotice orderId={orderWorkflow?.orderId} request={orderWorkflow?.pendingModificationRequest || orderWorkflow?.latestModificationRequest}/>
             <OrderStatusSummary
               primaryOrderId={primaryOrderId}
               invoiceNumber={orderPreview.invoiceNumber}
+              cancelledOrder={cancelledOrder}
+              awaitingPayment={awaitingPayment}
+              unverifiedPayment={unverifiedPayment}
               invoiceStatus={orderPreview.invoiceStatus}
               modificationRequest={pendingModificationRequest}
               orderStatus={orderWorkflow?.status}

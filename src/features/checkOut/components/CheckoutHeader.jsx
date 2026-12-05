@@ -19,11 +19,11 @@ export default function CheckoutHeader() {
             <FiArrowLeft className="text-[18px]" />
           </button>
 
-          <Link to="/" className="inline-flex cursor-pointer">
+          <Link to="/" className="relative inline-flex h-14 w-36 cursor-pointer items-center justify-center overflow-hidden sm:w-40">
             <img
               src="/home/logo (2).png"
               alt="GoCatering"
-              className="h-18 w-auto object-contain"
+              className="absolute h-44 w-44 max-w-none object-contain"
             />
           </Link>
         </div>

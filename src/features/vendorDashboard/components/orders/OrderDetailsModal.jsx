@@ -1,3 +1,4 @@
+import ModificationSettlementNotice from '../../../order/components/ModificationSettlementNotice.jsx';
 import OrderOfferBadge from '../../../offers/OrderOfferBadge';
 import CancellationPolicy from "../../../payments/CancellationPolicy.jsx";
 import { uniqueIncludedDishNames } from "../../orderItemDetails.js";
@@ -252,7 +253,7 @@ export default function OrderDetailsModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(31,22,15,0.42)] px-3 py-4 backdrop-blur-[4px]">
-      <div className="relative flex max-h-[90dvh] w-full max-w-[720px] flex-col overflow-hidden rounded-[20px] border border-[#e9e2da] bg-white shadow-[0_24px_70px_rgba(24,18,14,0.20)]">
+      <div className="relative flex max-h-[90dvh] w-full max-w-[720px] flex-col overflow-hidden rounded-[24px] border border-[#e9e2da] bg-[#faf8f5] shadow-[0_24px_70px_rgba(24,18,14,0.20)]">
 
 
         <button
@@ -265,12 +266,12 @@ export default function OrderDetailsModal({
         </button>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-          <header className="border-b border-[#ece6df] px-4 py-4 pr-14 sm:px-5">
-            <h2 className="text-xl font-semibold tracking-tight text-[#29221c]">{t("vendorPanel.orderDetails.title")}</h2>
-            <p className="mt-0.5 text-xs text-[#9a8b7d]">{order.invoiceId || order.id}</p>
+          <header className="border-b border-[#ece6df] bg-white px-5 py-5 pr-14 sm:px-6">
+            <h2 className="text-xl font-semibold tracking-tight text-[#29221c] sm:text-2xl">{t("vendorPanel.orderDetails.title")}</h2>
+            <p className="mt-1 text-sm text-[#9a8b7d]">{order.invoiceId || order.id}</p>
           </header>
 
-          <OrderOfferBadge orderId={order.rawId || order.orderId || order.id}/><OrderPaymentSection key={`payment-${order.rawId || order.orderId || order.id}`} orderId={order.rawId || order.orderId || order.id} />
+          <div className="px-4 pt-1 sm:px-5"><ModificationSettlementNotice orderId={order.rawId || order.orderId || order.id} request={order.pendingModificationRequest || order.latestModificationRequest}/></div><OrderOfferBadge orderId={order.rawId || order.orderId || order.id}/><OrderPaymentSection key={`payment-${order.rawId || order.orderId || order.id}`} orderId={order.rawId || order.orderId || order.id} />
           <CancellationPolicy />
           <OrderReviewSection key={order.rawId || order.orderId || order.id} orderId={order.rawId || order.orderId || order.id} vendorId={order.vendorId} autoOpen={autoOpenReview} />
           <div className="px-4 pt-3 sm:px-5">

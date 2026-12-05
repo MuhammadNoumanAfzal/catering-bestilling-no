@@ -3,9 +3,9 @@ import { fetchHomeContent } from "../api";
 
 export const fetchHomeData = createAsyncThunk(
   "home/fetchHomeData",
-  async (filters = {}, { rejectWithValue, signal }) => {
+  async (filters = {}, { rejectWithValue, signal, dispatch, requestId }) => {
     try {
-      return await fetchHomeContent(filters, signal);
+      return await fetchHomeContent(filters, signal, data => dispatch({type:'home/initialDataReceived',payload:data,meta:{requestId}}));
     } catch (error) {
       if (error?.name === "AbortError") {
         throw error;
@@ -25,6 +25,7 @@ const initialState = {
   status: "idle",
   error: null,
   hasLoadedOnce: false,
+  currentRequestId: null,
 };
 
 const homeSlice = createSlice({
@@ -33,11 +34,18 @@ const homeSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchHomeData.pending, (state) => {
+      .addCase(fetchHomeData.pending, (state, action) => {
         state.status = "loading";
         state.error = null;
+        state.currentRequestId = action.meta.requestId;
+      })
+      .addCase('home/initialDataReceived', (state, action) => {
+        if (state.currentRequestId !== action.meta.requestId) return;
+        Object.assign(state, action.payload);
+        state.hasLoadedOnce = true;
       })
       .addCase(fetchHomeData.fulfilled, (state, action) => {
+        if (state.currentRequestId !== action.meta.requestId) return;
         state.status = "succeeded";
         state.hasLoadedOnce = true;
         state.allVendors = action.payload.allVendors;
@@ -47,6 +55,7 @@ const homeSlice = createSlice({
         state.popularProducts = action.payload.popularProducts;
       })
       .addCase(fetchHomeData.rejected, (state, action) => {
+        if (state.currentRequestId !== action.meta.requestId) return;
         if (action.meta.aborted) {
           return;
         }

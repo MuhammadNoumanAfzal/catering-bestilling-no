@@ -1,3 +1,5 @@
+import {modificationSubmissionGuard} from './modificationSubmission.js';
+import {modificationSubmissionInput} from './modificationSubmission.js';
 import { graphqlRequest } from "../../../lib/api/graphqlClient";
 
 const GET_CLIENT_ORDER_MODIFY_QUERY = `
@@ -5,6 +7,7 @@ const GET_CLIENT_ORDER_MODIFY_QUERY = `
     clientOrder(id: $orderId) {
       id
       status
+      customerPaymentStatus
       deliveryAddress
       deliverySuite
       deliveryCity
@@ -18,10 +21,13 @@ const GET_CLIENT_ORDER_MODIFY_QUERY = `
       pricing { subtotal taxAmount deliveryFee tipAmount grandTotal }
       orderNotes
       canModify
+      modificationCutoff
+      modificationIneligibilityReason
       pendingModificationRequest {
         id
         status
         requestedBy oldTotal newTotal priceDelta appliedInvoiceRevision
+        outstandingGap paymentExpiresAt paymentAdjustmentState requiresCustomerReauthorization customerReauthorizationUrl appliedAt requiresAdditionalPayment refundableAmount
         requestedChanges {
           eventDate
           eventTime
@@ -43,6 +49,7 @@ const GET_CLIENT_ORDER_MODIFY_QUERY = `
         id
         status
         requestedBy oldTotal newTotal priceDelta appliedInvoiceRevision
+        outstandingGap paymentExpiresAt paymentAdjustmentState requiresCustomerReauthorization customerReauthorizationUrl appliedAt requiresAdditionalPayment refundableAmount
         createdOn
       }
       pendingVendorAdjustment {
@@ -79,33 +86,6 @@ const GET_CLIENT_ORDER_MODIFY_QUERY = `
   }
 `;
 
-const UPDATE_CLIENT_ORDER_BEFORE_ACCEPTANCE_MUTATION = `
-  mutation UpdateClientOrderBeforeAcceptance($input: UpdateClientOrderBeforeAcceptanceInput!) {
-    updateClientOrderBeforeAcceptance(input: $input) {
-      success
-      message
-      code
-      order {
-        id
-        status
-        finalPrice
-        invoiceRevision
-        pricing { subtotal taxAmount deliveryFee tipAmount grandTotal }
-        eventDate
-        eventTime
-        personCount
-        deliveryAddress
-        deliverySuite
-        deliveryCity
-        deliveryPostalCode
-        orderNotes
-        updatedAt
-        canModify
-      }
-    }
-  }
-`;
-
 const REQUEST_CLIENT_ORDER_MODIFICATION_MUTATION = `
   mutation RequestClientOrderModification($input: RequestClientOrderModificationInput!) {
     requestClientOrderModification(input: $input) {
@@ -115,6 +95,7 @@ const REQUEST_CLIENT_ORDER_MODIFICATION_MUTATION = `
         id
         status
         requestedBy oldTotal newTotal priceDelta appliedInvoiceRevision
+        outstandingGap paymentExpiresAt paymentAdjustmentState requiresCustomerReauthorization customerReauthorizationUrl appliedAt requiresAdditionalPayment refundableAmount
         proposedSnapshot { personCount pricing { subtotal taxAmount deliveryFee tipAmount grandTotal } }
         requestedChanges {
           eventDate
@@ -137,71 +118,20 @@ const REQUEST_CLIENT_ORDER_MODIFICATION_MUTATION = `
   }
 `;
 
-const APPROVE_VENDOR_ORDER_ADJUSTMENT_MUTATION = `
-  mutation ApproveVendorOrderAdjustment($adjustmentId: ID!, $note: String) {
-    approveVendorOrderAdjustment(adjustmentId: $adjustmentId, note: $note) {
-      success
-      message
-      order {
-        id
-        status
-        eventDate
-        eventTime
-        personCount
-        grandTotal
-      }
-      adjustment {
-        id
-        status
-        createdOn
-      }
-    }
-  }
-`;
-
-const REJECT_VENDOR_ORDER_ADJUSTMENT_MUTATION = `
-  mutation RejectVendorOrderAdjustment($adjustmentId: ID!, $reason: String!) {
-    rejectVendorOrderAdjustment(adjustmentId: $adjustmentId, reason: $reason) {
-      success
-      message
-      adjustment {
-        id
-        status
-        customerResponse
-        createdOn
-      }
-    }
-  }
-`;
+const APPROVE_VENDOR_ORDER_ADJUSTMENT_MUTATION = `mutation ApproveVendorChanges($adjustmentId:ID!,$note:String,$expectedInvoiceRevision:Int!,$idempotencyKey:String!) { approveVendorOrderAdjustment:approveOrderModificationRequest(adjustmentId:$adjustmentId,note:$note,expectedInvoiceRevision:$expectedInvoiceRevision,idempotencyKey:$idempotencyKey) { success message order {id status invoiceRevision} request {id status resolvedOn paymentAdjustmentState appliedAt} }}`;
+const REJECT_VENDOR_ORDER_ADJUSTMENT_MUTATION = `mutation RejectVendorChanges($adjustmentId:ID!,$reason:String!,$expectedInvoiceRevision:Int!,$idempotencyKey:String!) { rejectVendorOrderAdjustment:rejectOrderModificationRequest(adjustmentId:$adjustmentId,reason:$reason,expectedInvoiceRevision:$expectedInvoiceRevision,idempotencyKey:$idempotencyKey) { success message request {id status resolvedOn paymentAdjustmentState appliedAt} }}`;
 
 function buildErrorMessage(result, fallbackMessage) {
   return result?.message || fallbackMessage;
 }
 
-function normalizeStatusToken(value) {
-  return `${value ?? ""}`
-    .trim()
-    .toUpperCase()
-    .replace(/[\s-]+/g, "_");
-}
 
-function canDirectlyUpdateClientOrder(status) {
-  return ["NEW", "PLACED", "PENDING"].includes(normalizeStatusToken(status));
-}
 
-function isGraphqlContractError(error, fieldName) {
-  const message = `${error?.technicalMessage ?? error?.message ?? ""}`.trim().toLowerCase();
 
-  return (
-    message.includes(`cannot query field '${fieldName.toLowerCase()}'`) ||
-    message.includes(`cannot query field "${fieldName.toLowerCase()}"`)
-  );
-}
 
-function isOrderAlreadyAcceptedError(error) {
-  const message = `${error?.technicalMessage ?? error?.message ?? ""}`.trim().toUpperCase();
-  return message.includes("ORDER_ALREADY_ACCEPTED");
-}
+
+
+
 
 function mapModificationRequest(request) {
   if (!request?.id) {
@@ -217,6 +147,12 @@ function mapModificationRequest(request) {
     priceDelta: request.priceDelta ?? null,
     appliedInvoiceRevision: request.appliedInvoiceRevision ?? null,
     proposedSnapshot: request.proposedSnapshot || null,
+    paymentAdjustmentState:request.paymentAdjustmentState || "",
+    requiresCustomerReauthorization:request.requiresCustomerReauthorization === true,
+    customerReauthorizationUrl:request.customerReauthorizationUrl || "",
+    appliedAt:request.appliedAt || null,
+    outstandingGap:request.outstandingGap ?? null,
+    paymentExpiresAt:request.paymentExpiresAt || null,
     createdOn: request.createdOn || "",
     resolvedOn: request.resolvedOn || request.createdOn || "",
     requestedChanges: {
@@ -285,8 +221,12 @@ export function mapOrderToModifyForm(order) {
     time: order.eventTime || "",
     personCount: Number(order.personCount ?? order.person ?? 1) || 1,
     additionalDetails: order.orderNotes || "",
-    canModify: order.canModify !== false,
+    canModify: order.canModify === true,
+    modificationCutoff: order.modificationCutoff || null,
+    modificationIneligibilityReason: order.modificationIneligibilityReason || "",
     status: order.status || "",
+    customerPaymentStatus: order.customerPaymentStatus || "",
+    invoiceRevision: order.invoiceRevision ?? null,
     vendorSlug: order.vendorSlug || order.vendor?.slug || "",
     vendorName: order.vendorName || order.vendor?.name || order.vendor || "",
   };
@@ -306,6 +246,7 @@ export async function fetchOrderModificationDetails(orderId) {
   return {
     orderId: order.id,
     status: order.status || "",
+    customerPaymentStatus: order.customerPaymentStatus || "",
     address: order.deliveryAddress || "",
     addressLine2: order.deliverySuite || "",
     city: order.deliveryCity || "",
@@ -318,8 +259,9 @@ export async function fetchOrderModificationDetails(orderId) {
     invoiceRevision: order.invoiceRevision ?? null,
     pricing: order.pricing || null,
     additionalDetails: order.orderNotes || "",
-    canModify: order.canModify !== false,
-    status: order.status || "",
+    canModify: order.canModify === true,
+    modificationCutoff: order.modificationCutoff || null,
+    modificationIneligibilityReason: order.modificationIneligibilityReason || "",
     pendingModificationRequest: mapModificationRequest(order.pendingModificationRequest),
     latestModificationRequest: mapModificationRequest(order.latestModificationRequest),
     pendingVendorAdjustment: mapVendorAdjustment(order.pendingVendorAdjustment),
@@ -346,64 +288,7 @@ export async function fetchOrderReviewTarget(orderId) {
 }
 
 export async function submitOrderModification(input) {
-  const directUpdateVariables = {
-    input: {
-      orderId: input.orderId,
-      deliveryAddress: `${input.address ?? ""}`.trim(),
-      deliverySuite: `${input.addressLine2 ?? ""}`.trim(),
-      deliveryCity: `${input.city ?? ""}`.trim(),
-      deliveryPostalCode: `${input.postalCode ?? ""}`.trim(),
-      eventDate: input.date || null,
-      eventTime: input.time || null,
-      personCount: Math.max(1, Number(input.personCount ?? 1) || 1),
-      orderNotes: `${input.additionalDetails ?? ""}`.trim(),
-    },
-  };
-
-  const variables = {
-    input: {
-      orderId: input.orderId,
-      deliveryAddress: `${input.address ?? ""}`.trim(),
-      deliverySuite: `${input.addressLine2 ?? ""}`.trim(),
-      deliveryCity: `${input.city ?? ""}`.trim(),
-      deliveryPostalCode: `${input.postalCode ?? ""}`.trim(),
-      eventDate: input.date || null,
-      eventTime: input.time || null,
-      personCount: Math.max(1, Number(input.personCount ?? 1) || 1),
-      orderNotes: `${input.additionalDetails ?? ""}`.trim(),
-    },
-  };
-
-  if (canDirectlyUpdateClientOrder(input.status || input.orderStatus)) {
-    try {
-      const response = await graphqlRequest({
-        query: UPDATE_CLIENT_ORDER_BEFORE_ACCEPTANCE_MUTATION,
-        variables: directUpdateVariables,
-      });
-      const result = response?.updateClientOrderBeforeAcceptance;
-
-      if (!result?.success) {
-        throw new Error(
-          buildErrorMessage(result, "Unable to update this order right now."),
-        );
-      }
-
-      return {
-        mode: "direct-update",
-        message: result.message || "Order updated successfully.",
-        order: result.order || null,
-        request: null,
-      };
-    } catch (error) {
-      if (
-        !isGraphqlContractError(error, "updateClientOrderBeforeAcceptance") &&
-        !isOrderAlreadyAcceptedError(error)
-      ) {
-        throw error;
-      }
-    }
-  }
-
+  const variables={input:modificationSubmissionInput(input)};
   const response = await graphqlRequest({
     query: REQUEST_CLIENT_ORDER_MODIFICATION_MUTATION,
     variables,
@@ -422,11 +307,12 @@ export async function submitOrderModification(input) {
   };
 }
 
-export async function approveVendorOrderAdjustment({ adjustmentId, note = "" }) {
+export async function approveVendorOrderAdjustment({ adjustmentId, note = "", expectedInvoiceRevision, idempotencyKey }) {
+  modificationSubmissionGuard(expectedInvoiceRevision,idempotencyKey);
   const response = await graphqlRequest({
     query: APPROVE_VENDOR_ORDER_ADJUSTMENT_MUTATION,
     variables: {
-      adjustmentId,
+      adjustmentId,expectedInvoiceRevision,idempotencyKey,
       note: `${note ?? ""}`.trim() || null,
     },
   });
@@ -439,15 +325,16 @@ export async function approveVendorOrderAdjustment({ adjustmentId, note = "" }) 
   return {
     message: result.message || "Adjustment approved successfully.",
     order: result.order || null,
-    adjustment: mapVendorAdjustment(result.adjustment),
+    adjustment: mapVendorAdjustment(result.adjustment || result.request),
   };
 }
 
-export async function rejectVendorOrderAdjustment({ adjustmentId, reason }) {
+export async function rejectVendorOrderAdjustment({ adjustmentId, reason, expectedInvoiceRevision, idempotencyKey }) {
+  modificationSubmissionGuard(expectedInvoiceRevision,idempotencyKey);
   const response = await graphqlRequest({
     query: REJECT_VENDOR_ORDER_ADJUSTMENT_MUTATION,
     variables: {
-      adjustmentId,
+      adjustmentId,expectedInvoiceRevision,idempotencyKey,
       reason: `${reason ?? ""}`.trim(),
     },
   });
@@ -459,6 +346,6 @@ export async function rejectVendorOrderAdjustment({ adjustmentId, reason }) {
 
   return {
     message: result.message || "Adjustment rejected successfully.",
-    adjustment: mapVendorAdjustment(result.adjustment),
+    adjustment: mapVendorAdjustment(result.adjustment || result.request),
   };
 }

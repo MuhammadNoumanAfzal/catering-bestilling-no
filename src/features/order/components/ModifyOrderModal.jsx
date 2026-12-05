@@ -1,8 +1,9 @@
+import {dateTime} from '../../offers/offerFormat.js';
 import {FiX,FiCreditCard} from "react-icons/fi";
 import {graphqlRequest} from "../../../lib/api/graphqlClient";
 
-import {MODIFICATION_PRICING_CONTEXT,ORDER_MODIFICATION_PREVIEW,buildOrderModificationPreviewInput,orderModificationAmounts} from "../api/modificationPricing.js";
-import { useEffect, useMemo, useState } from "react";
+import {MODIFICATION_PRICING_CONTEXT,fetchModificationPreview,buildOrderModificationPreviewInput,orderModificationAmounts,previewMatchesOrder,guestCountUnchangedTotalWarning} from "../api/modificationPricing.js";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeModifyOrderTime } from "../utils/modifyOrderTime.js";
 import PreferredTimePicker from "../../../components/shared/PreferredTimePicker";
@@ -175,6 +176,7 @@ export default function ModifyOrderModal({
   onSave,
 }) {
   const { t, i18n } = useTranslation();
+  const submissionAttempt=useRef(null);
   const [formState, setFormState] = useState(() =>
     createInitialModifyOrderFormState(initialValue),
   );
@@ -369,20 +371,23 @@ export default function ModifyOrderModal({
   const estimateInput = useMemo(() => {
     try { return buildOrderModificationPreviewInput(pricingContext,{...formState,time:normalizedTime}); }
     catch { return null; }
-  },[pricingContext,formState.date,formState.time,formState.address,formState.city,formState.postalCode,formState.personCount,normalizedTime]);
+  },[pricingContext,formState.date,formState.time,formState.address,formState.addressLine2,formState.city,formState.postalCode,formState.personCount,normalizedTime]);
   useEffect(() => {
     let active=true;setLiveEstimate(null);setEstimateError(false);
     if(!estimateInput){setEstimateLoading(false);return;}
     setEstimateLoading(true);
     const timer=setTimeout(()=>{
-      graphqlRequest({query:ORDER_MODIFICATION_PREVIEW,variables:{orderId:initialValue.orderId,input:estimateInput}})
-        .then(data=>{if(active){if(data?.orderModificationPreview?.proposedTotal==null)throw new Error("Estimate unavailable");setLiveEstimate(data.orderModificationPreview);}})
+      fetchModificationPreview(graphqlRequest,{orderId:initialValue.orderId,input:estimateInput})
+        .then(data=>{if(active){if(data?.orderModificationPreview?.proposedTotal==null)throw new Error("Estimate unavailable");setLiveEstimate({...data.orderModificationPreview,_inputSignature:JSON.stringify(estimateInput)});}})
         .catch(()=>{if(active)setEstimateError(true);})
         .finally(()=>{if(active)setEstimateLoading(false);});
-    },450);
+    },250);
     return()=>{active=false;clearTimeout(timer);};
   },[estimateInput,initialValue?.orderId]);
-  const amounts = orderModificationAmounts(liveEstimate, pricingContext?.grandTotal ?? initialValue?.currentTotal);
+  const currentEstimate = liveEstimate?._inputSignature === JSON.stringify(estimateInput) ? liveEstimate : null;
+  const estimateMatchesOrder = previewMatchesOrder(currentEstimate, pricingContext);
+  const amounts = orderModificationAmounts(estimateMatchesOrder ? currentEstimate : null, pricingContext?.grandTotal ?? initialValue?.currentTotal);
+  const unchangedGuestTotal = currentEstimate?.guestCountAffectsPrice == null && guestCountUnchangedTotalWarning(pricingContext,estimateInput,amounts);
 
   const updateField = (key, value) => {
     setValidationError("");
@@ -415,7 +420,12 @@ export default function ModifyOrderModal({
       return;
     }
 
-    onSave({
+    if (estimateLoading || estimateError || !currentEstimate || !estimateMatchesOrder || currentEstimate.isEligible !== true || currentEstimate.cutoffDeadlinePassed === true || amounts.proposed == null) {
+      setValidationError(currentEstimate?.eligibilityReason || t('modifyEnhance.estimateError'));
+      return;
+    }
+
+    const values={
       address: formState.address.trim(),
       addressLine2: formState.addressLine2.trim(),
       city: formState.city.trim(),
@@ -424,7 +434,12 @@ export default function ModifyOrderModal({
       time: normalizedTime,
       personCount: Math.max(1, Number(formState.personCount) || 1),
       additionalDetails: formState.additionalDetails.trim(),
-    });
+      expectedInvoiceRevision:currentEstimate.expectedInvoiceRevision,
+    };
+    if(!Number.isSafeInteger(values.expectedInvoiceRevision)||values.expectedInvoiceRevision<0){setValidationError(t("modifyEnhance.estimateError"));return;}
+    const fingerprint=JSON.stringify({orderId:initialValue.orderId,...values});
+    if(submissionAttempt.current?.fingerprint!==fingerprint)submissionAttempt.current={fingerprint,key:crypto.randomUUID()};
+    onSave({...values,idempotencyKey:submissionAttempt.current.key});
   };
 
   return (
@@ -435,14 +450,21 @@ export default function ModifyOrderModal({
           <button type="button" disabled={isSaving} onClick={onCancel} aria-label={t("alerts.cancel")} className="rounded-lg p-2 text-[#9b8776] hover:bg-[#f7f3ee]"><FiX size={18}/></button>
         </header>
         <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {pricingContext?.modificationCutoff && <p className="text-[13px]!">{t('modifyEnhance.cutoff',{defaultValue:i18n.language.startsWith('no')?'Frist for endringer':'Modification deadline'})}: {dateTime(pricingContext.modificationCutoff,(en,no)=>/^(no|nb|nn)/i.test(i18n.language)?no:en)}</p>}
+          {pricingContext?.canModify===false && <p role="alert" className="text-[14px]! text-red-800">{pricingContext.modificationIneligibilityReason || t('modifyOrder.noLongerModifiable')}</p>}
+          {currentEstimate?.requiresCustomerReauthorization===true && <p role="status" className="text-[14px]! text-amber-900">{t('modifyEnhance.reauthorization',{defaultValue:/^(no|nb|nn)/i.test(i18n.language)?'Endringen kan kreve ny betalingsgodkjenning.':'This change may require new payment authorization.'})}</p>}
           <section className="rounded-xl border border-[#eadfce] bg-[#fbf8f3] p-4">
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               <div><p className="text-[11px] text-[#9d8872]">{t("modifyEnhance.current")}</p><p className="mt-1 text-lg font-semibold tabular-nums text-[#382d24]">{amounts.current==null ? t("modifyEnhance.unavailable") : formatCurrency(amounts.current)}</p></div>
               <div><p className="text-[11px] text-[#9d8872]">{t("modifyEnhance.estimate")}</p><p className="mt-1 text-lg font-semibold tabular-nums text-[#ba6537]">{estimateLoading?t("modifyEnhance.calculating"):amounts.proposed==null?t("modifyEnhance.unavailable"):formatCurrency(amounts.proposed)}</p></div>
-              <div className="col-span-2 border-t border-[#eaddcb] pt-2 sm:col-span-1 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0"><p className="text-[11px] text-[#9d8872]">{t("modifyEnhance.difference")}</p><p className="mt-1 text-lg font-semibold tabular-nums">{amounts.delta==null?t("modifyEnhance.unavailable"):(amounts.delta>0?"+":"")+formatCurrency(amounts.delta)}</p></div>
+              <div className="col-span-2 border-t border-[#eaddcb] pt-2 sm:col-span-1 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0"><p className="text-[11px] text-[#9d8872]">{amounts.delta<0 ? t('modifyEnhance.decreaseLabel',{defaultValue:i18n.language.startsWith('no')||i18n.language.startsWith('nb')?'Reduksjon i estimert total':'Decrease in estimated total'}) : t("modifyEnhance.difference")}</p><p className="mt-1 text-lg font-semibold tabular-nums">{amounts.delta==null?t("modifyEnhance.unavailable"):(amounts.delta>0?"+":"")+formatCurrency(amounts.delta)}</p></div>
             </div>
-            {liveEstimate?.isEligible === false && <p role="alert" className="mt-3 text-xs text-red-700">{liveEstimate.eligibilityReason || t("modifyEnhance.unavailable")}</p>}
-            <p className="mt-3 text-[11px] leading-5 text-[#9a826a]">{t(estimateError?"modifyEnhance.estimateError":"modifyEnhance.estimateHint")}</p>
+            {currentEstimate && amounts.delta < 0 && <p className="mt-3 text-xs leading-5 text-[#786557]">{t('modifyEnhance.decreaseSettlement',{defaultValue:/^(no|nb|nn)/i.test(i18n.language)?'En eventuell tilbakebetaling eller frigivelse m\u00e5 bekreftes etter godkjenning.':'Any refund or release must be confirmed after approval.'})}</p>}
+            {estimateMatchesOrder && currentEstimate?.pricingExplanation && <p className="mt-3 rounded-lg bg-[#f7f2ec] px-3 py-2 text-xs leading-5 text-[#69584a]">{currentEstimate.pricingExplanation}</p>}
+            {estimateMatchesOrder && Array.isArray(currentEstimate?.items) && currentEstimate.items.length > 0 && <details className="mt-3 border-t border-[#eaddcb] pt-3 text-sm text-[#69584a]"><summary className="cursor-pointer font-semibold">{t('modifyEnhance.pricingBreakdown',{defaultValue:/^(no|nb|nn)/i.test(i18n.language)?'Prisdetaljer':'Price breakdown'})}</summary><ul className="mt-3 space-y-2">{currentEstimate.items.map((item,index)=>{const nb=/^(no|nb|nn)/i.test(i18n.language);const details=[];if(item.unitPrice!=null && item.unitPrice!=='' && Number.isFinite(Number(item.unitPrice)))details.push(formatCurrency(Number(item.unitPrice))+(item.scalesWithGuestCount===true?(nb?' per gjest':' per guest'):(nb?' per enhet':' per item')));if(item.scalesWithGuestCount===true && item.proposedPersonCount!=null)details.push(`${item.proposedPersonCount} ${nb?'gjester':'guests'}`);if(Number(item.quantity)>1)details.push(`${nb?'Antall':'Quantity'}: ${item.quantity}`);return <li key={item.orderItemId || index} className="rounded-lg border border-[#f0e9e1] bg-white px-3 py-3"><div className="flex justify-between gap-3"><span className="font-semibold text-[#382d24]">{item.productName || t('checkoutPage.item')}</span><span className="shrink-0 font-semibold tabular-nums text-[#382d24]">{item.proposedLineTotal!=null && item.proposedLineTotal!=='' && Number.isFinite(Number(item.proposedLineTotal)) ? formatCurrency(Number(item.proposedLineTotal)) : t('modifyEnhance.unavailable')}</span></div>{details.length>0&&<p className="mt-1.5 text-xs leading-5 text-[#78695b]">{details.join(' · ')}</p>}</li>;})}</ul></details>}
+            {unchangedGuestTotal && <p role="status" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">{t('modifyEnhance.unchangedGuestTotal',{defaultValue:/^(no|nb|nn)/i.test(i18n.language)?'Antall gjester er endret, men estimert total er uendret. Dette kan skyldes fastpris. Kontroller prisen med leverandøren hvis du forventet en endring.':'The guest count changed, but the estimated total is unchanged. This may be due to fixed pricing. Check the price with the vendor if you expected a change.'})}</p>}
+            {currentEstimate?.isEligible === false && <p role="alert" className="mt-3 text-xs text-red-700">{currentEstimate.eligibilityReason || t("modifyEnhance.unavailable")}</p>}
+            <p className="mt-3 text-[11px] leading-5 text-[#9a826a]">{estimateError?t("modifyEnhance.estimateError"):/^(no|nb|nn)/i.test(i18n.language)?'Dette er et estimat. Endelig beløp bekreftes når endringene gjennomføres.':'This is an estimate. The final amount is confirmed when the changes are applied.'}</p>
           </section>
           {error || validationError ? (
             <div className="rounded-[14px] border border-[#f1c8bb] bg-[#fff5f1] px-4 py-3 text-sm text-[#8a5642]">
@@ -731,7 +753,7 @@ export default function ModifyOrderModal({
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={isLoading || isSaving || isVendorAvailabilityLoading}
+            disabled={isLoading || isSaving || isVendorAvailabilityLoading || estimateLoading || estimateError || !currentEstimate || !estimateMatchesOrder || currentEstimate.isEligible !== true || amounts.proposed == null}
             className="cursor-pointer rounded-[10px] bg-[#cf6e38] px-4 py-2.5 text-[14px] font-semibold text-white transition hover:bg-[#bb602d] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
             {isSaving ? t("modifyOrder.sending") : t("modifyOrder.sendRequest")}

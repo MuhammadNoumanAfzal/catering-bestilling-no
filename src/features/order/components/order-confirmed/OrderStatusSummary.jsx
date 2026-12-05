@@ -72,6 +72,9 @@ function getModificationSummary({
 export default function OrderStatusSummary({
   primaryOrderId,
   invoiceNumber,
+  cancelledOrder,
+  awaitingPayment,
+  unverifiedPayment,
   modificationRequest,
   orderStatus,
   pendingVendorAdjustment,
@@ -93,7 +96,7 @@ export default function OrderStatusSummary({
           {t("orderConfirmed.status")}
         </p>
         <p className="mt-2 text-[15px] font-semibold text-[#201b17]">
-          {statusLabel}
+          {cancelledOrder ? t('orderConfirmed.cancelled',{defaultValue:'Order cancelled'}) : awaitingPayment ? t('orderConfirmed.awaitingPayment',{defaultValue:'Awaiting payment'}) : unverifiedPayment ? t('orderConfirmed.checkingStatus',{defaultValue:'Checking order status'}) : statusLabel}
         </p>
       </div>
       <div>
@@ -106,7 +109,7 @@ export default function OrderStatusSummary({
       </div>
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a48d79]">
-          {t("orderConfirmed.invoice")}
+          {cancelledOrder || awaitingPayment || unverifiedPayment ? t("orderConfirmed.reference",{defaultValue:"Order reference"}) : t("orderConfirmed.invoice")}
         </p>
         <p className="mt-2 text-[15px] font-semibold text-[#201b17]">
           {invoiceNumber || t("orderConfirmed.invoiceWillAppear")}

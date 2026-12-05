@@ -1,3 +1,4 @@
+import {modificationRetryKey} from '../../order/api/modificationSubmission.js';
 import {notifyOrderChanged} from "../../order/api/modificationPricing.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -61,6 +62,7 @@ function OrdersErrorState({ message, onRetry }) {
 }
 
 export default function VendorOrdersPage() {
+  const adjustmentAttempts=useRef(new Map());
   const { t } = useTranslation();
   const location = useLocation();
   const { orderId: routeOrderId } = useParams();
@@ -462,7 +464,7 @@ export default function VendorOrdersPage() {
 
     try {
       const result = await approveVendorOrderAdjustment({
-        adjustmentId,
+        adjustmentId,expectedInvoiceRevision:targetOrder.invoiceRevision,idempotencyKey:modificationRetryKey(adjustmentAttempts.current,{action:'approve',adjustmentId,revision:targetOrder.invoiceRevision}),
         note: "Customer approved the vendor adjustment.",
       });
       await refreshOrdersState(orderId);
@@ -489,7 +491,7 @@ export default function VendorOrdersPage() {
 
     try {
       const result = await rejectVendorOrderAdjustment({
-        adjustmentId,
+        adjustmentId,expectedInvoiceRevision:targetOrder.invoiceRevision,idempotencyKey:modificationRetryKey(adjustmentAttempts.current,{action:'reject',adjustmentId,revision:targetOrder.invoiceRevision}),
         reason: "Customer rejected the vendor adjustment.",
       });
       await refreshOrdersState(orderId);

@@ -11,6 +11,7 @@ import VendorDashboardLayout from "../../features/vendorDashboard/layouts/Vendor
 import { BrowseFiltersProvider } from "../context/BrowseFiltersContext";
 import { PostalCodePromptProvider } from "../../features/location/PostalCodePromptContext";
 
+const DifferencePaymentPage = lazy(() => import("../../features/payments/DifferencePaymentPage.jsx"));
 const PaymentCheckoutPage = lazy(() => import("../../features/payments/PaymentCheckoutPage.jsx"));
 
 const SignUpPage = lazy(() =>
@@ -142,6 +143,7 @@ export default function AppRouter() {
         <Suspense fallback={<RouteLoader />}>
         <Routes>
           <Route path="/payment/:orderId" element={<PaymentCheckoutPage />} />
+          <Route path="/orders/:orderId/pay-difference" element={<DifferencePaymentPage />} />
           {/* Authentication routes */}
           <Route element={<AuthLayout />}>
             <Route path="/signup" element={<SignUpPage />} />

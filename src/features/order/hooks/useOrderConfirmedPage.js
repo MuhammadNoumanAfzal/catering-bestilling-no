@@ -1,5 +1,6 @@
+import {modificationRetryKey} from '../api/modificationSubmission.js';
 import {notifyOrderChanged} from "../api/modificationPricing.js";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Swal from "sweetalert2";
 import i18n from "../../../i18n";
 import { showAuthErrorAlert, showSuccessToast } from "../../../utils/alerts";
@@ -12,7 +13,6 @@ import {
 } from "../api/orderModificationService";
 import {
   readPlacedOrderDraft,
-  savePlacedOrderDraftChanges,
   savePlacedOrderDraftDirectUpdate,
   savePlacedOrderDraftModificationRequest,
 } from "../services";
@@ -21,6 +21,7 @@ import { currentOrderPreview } from "../utils/currentOrderPreview.js";
 import { formatCurrency } from "../../checkOut/components/summary/checkoutSummaryUtils";
 
 export function useOrderConfirmedPage() {
+  const adjustmentAttempts=useRef(new Map());
   const [isModifyModalOpen, setIsModifyModalOpen] = useState(false);
   const [modifyInitialValue, setModifyInitialValue] = useState(null);
   const [modifyError, setModifyError] = useState("");
@@ -48,14 +49,14 @@ export function useOrderConfirmedPage() {
   useEffect(() => {
     let isMounted = true;
 
-    async function loadOrderWorkflow() {
+    async function loadOrderWorkflow(quiet = false) {
       if (isModifyModalOpen) return;
       if (!rawPrimaryOrderId) {
         setOrderWorkflow(null);
         return;
       }
 
-      setIsWorkflowLoading(true);
+      if (!quiet) setIsWorkflowLoading(true);
 
       try {
         const details = await fetchOrderModificationDetails(rawPrimaryOrderId);
@@ -71,15 +72,16 @@ export function useOrderConfirmedPage() {
         }
       } finally {
         if (isMounted) {
-          setIsWorkflowLoading(false);
+          if (!quiet) setIsWorkflowLoading(false);
         }
       }
     }
 
     loadOrderWorkflow();
-
+    const workflowTimer = window.setInterval(() => { if (document.visibilityState === "visible") void loadOrderWorkflow(true); }, 5000);
     return () => {
       isMounted = false;
+      window.clearInterval(workflowTimer);
     };
   }, [rawPrimaryOrderId, isModifyModalOpen]);
 
@@ -108,7 +110,7 @@ export function useOrderConfirmedPage() {
         }
 
         if (!nextValue.canModify) {
-          setModifyError(i18n.t("modifyOrder.noLongerModifiable"));
+          setModifyError(nextValue.modificationIneligibilityReason || i18n.t("modifyOrder.noLongerModifiable"));
         }
 
         setModifyInitialValue(nextValue);
@@ -182,6 +184,13 @@ export function useOrderConfirmedPage() {
           return {
             ...current,
             status: result.order?.status || current.status,
+            pricing:result.order?.pricing || current.pricing,
+            finalPrice:result.order?.finalPrice ?? current.finalPrice,
+            currentTotal:result.order?.pricing?.grandTotal ?? result.order?.finalPrice ?? current.currentTotal,
+            invoiceRevision:result.order?.invoiceRevision ?? current.invoiceRevision,
+            canModify:result.order?.canModify === true,
+            modificationCutoff:result.order?.modificationCutoff || null,
+            modificationIneligibilityReason:result.order?.modificationIneligibilityReason || "",
             address: nextValues.address,
             addressLine2: nextValues.addressLine2,
             city: nextValues.city,
@@ -225,48 +234,14 @@ export function useOrderConfirmedPage() {
 
     try {
       const result = await approveVendorOrderAdjustment({
-        adjustmentId: pendingVendorAdjustment.id,
+        adjustmentId: pendingVendorAdjustment.id,expectedInvoiceRevision:orderWorkflow.invoiceRevision,idempotencyKey:modificationRetryKey(adjustmentAttempts.current,{action:'approve',adjustmentId:pendingVendorAdjustment.id,revision:orderWorkflow.invoiceRevision}),
         note: i18n.t("orderConfirmed.customerApprovedNote"),
       });
 
-      const nextPlacedOrderDraft = await savePlacedOrderDraftChanges(
-        placedOrderDraft,
-        {
-          address:
-            pendingVendorAdjustment.proposedAddressLine1 ||
-            orderPreview.address,
-          addressLine2:
-            pendingVendorAdjustment.proposedAddressLine2 ||
-            orderPreview.addressLine2,
-          city: pendingVendorAdjustment.proposedCity || orderPreview.city,
-          postalCode:
-            pendingVendorAdjustment.proposedPostalCode || orderPreview.postalCode,
-          date: pendingVendorAdjustment.proposedEventDate || orderPreview.date,
-          time:
-            pendingVendorAdjustment.proposedDeliveryWindowStart ||
-            orderPreview.time,
-          personCount:
-            pendingVendorAdjustment.proposedGuestCount || orderPreview.personCount,
-          additionalDetails: orderPreview.additionalDetails || "",
-        },
-      );
-
-      const nextWorkflow = {
-        ...(orderWorkflow || {}),
-        status: result.order?.status || "Modified",
-        pendingVendorAdjustment: null,
-        latestVendorAdjustment: {
-          ...(pendingVendorAdjustment || {}),
-          status: result.adjustment?.status || "APPROVED",
-          resolvedOn: result.adjustment?.resolvedOn || new Date().toISOString(),
-        },
-      };
-
-      setPlacedOrderDraft(nextPlacedOrderDraft);
-      setOrderWorkflow(nextWorkflow);
-      setOrderWorkflow(await fetchOrderModificationDetails(rawPrimaryOrderId));
+      const refreshedWorkflow=await fetchOrderModificationDetails(rawPrimaryOrderId).catch(()=>null);
+      if(refreshedWorkflow)setOrderWorkflow(refreshedWorkflow);
       if (rawPrimaryOrderId) notifyOrderChanged(rawPrimaryOrderId);
-      await showSuccessToast(result.message);
+      await showSuccessToast(refreshedWorkflow?result.message:i18n.t("orderConfirmed.decisionSavedRefreshNeeded",{defaultValue:"Decision saved. Refresh the order to load the latest details."}));
     } catch (error) {
       await showAuthErrorAlert(
         error instanceof Error
@@ -317,7 +292,7 @@ export function useOrderConfirmedPage() {
 
     try {
       const result = await rejectVendorOrderAdjustment({
-        adjustmentId: pendingVendorAdjustment.id,
+        adjustmentId: pendingVendorAdjustment.id,expectedInvoiceRevision:orderWorkflow.invoiceRevision,idempotencyKey:modificationRetryKey(adjustmentAttempts.current,{action:'reject',adjustmentId:pendingVendorAdjustment.id,revision:orderWorkflow.invoiceRevision,reason:String(response.value??'').trim()}),
         reason: `${response.value ?? ""}`.trim(),
       });
 

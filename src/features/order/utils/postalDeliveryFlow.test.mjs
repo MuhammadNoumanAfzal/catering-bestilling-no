@@ -46,3 +46,13 @@ test("supported delivery and an optional occasion pass validation", () => {
 test("a street address is still required for delivery", () => {
   assert.match(validate({ deliveryAddress: "" }), /delivery address/i);
 });
+
+test('Norway-only delivery and invoice country cannot be overridden',()=>{
+ assert.match(validate({deliveryCountryCode:'SE'}),/Norway/);
+ assert.match(validate({invoiceCountryCode:'DK'}),/Norway/);
+ assert.equal(validate({deliveryCountryCode:'NO',invoiceCountryCode:'NO'}),'');
+});
+test('both postcodes must be four digits, preserving leading zeroes',()=>{
+ assert.equal(validate({deliveryPostalCode:'0150',invoicePostalCode:'0001'}),'');
+ for(const field of ['deliveryPostalCode','invoicePostalCode'])for(const value of ['1','12345','12a4'])assert.notEqual(validate({[field]:value}),'');
+});
