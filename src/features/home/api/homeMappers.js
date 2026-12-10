@@ -192,6 +192,7 @@ function mapVendorNode(node) {
         ? Number.parseFloat(freeDeliveryOver || 0).toFixed(0)
         : "",
     primaryPostalCode: `${node?.postCode ?? ""}`.trim(),
+    postalCoverageLoaded: Array.isArray(node?.serviceAreas),
     serviceAreas: (node?.serviceAreas || [])
       .filter((area) => area?.isActive)
       .map((area) => ({
@@ -297,14 +298,13 @@ function flattenVendorProducts(vendors = []) {
   });
 }
 
-export function mapHomeResponse(response) {
+export function mapHomeResponse(response, {hasLocationSearch = false} = {}) {
   const allVendorNodes = (response?.allVendors?.edges || []).map((edge) => edge?.node);
   const mappedAllVendors = allVendorNodes
     .map((node) => mapVendorNode(node))
     .filter(Boolean);
-  const mappedSearchedVendors = (response?.searchVendors?.edges || [])
-    .map((edge) => mapVendorNode(edge.node))
-    .filter(Boolean);
+  const mappedSearchedVendors = hasLocationSearch ? mappedAllVendors : [];
+  const vendorsById = new Map(allVendorNodes.filter(Boolean).map(node => [String(node.id), node]));
   const mappedFeaturedVendors = (response?.featured?.edges || [])
     .map((edge) => mapVendorNode(edge.node))
     .filter(Boolean);
@@ -318,7 +318,10 @@ export function mapHomeResponse(response) {
       (edge) =>
         isPrimaryMenuProduct(edge?.node) && isCustomerVisibleMenuProduct(edge?.node),
     )
-    .map((edge) => mapProductNode(edge.node))
+    .map((edge) => {
+      const vendor = vendorsById.get(String(edge.node?.vendor?.id));
+      return vendor ? mapProductNode({...edge.node, vendor}) : null;
+    })
     .filter(Boolean);
   const fallbackPopularProducts = flattenVendorProducts(response?.allVendors?.edges || [])
     .filter(

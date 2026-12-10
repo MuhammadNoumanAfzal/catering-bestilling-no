@@ -436,9 +436,10 @@ export default function MenuDetailsPage() {
   }
 
   if (loading) {
+    const preview=location.state?.catalogPreview?.path===location.pathname?location.state.catalogPreview:null;
     return (
-      <div className="flex min-h-[60vh] items-center justify-center bg-[#fffaf6]">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#cf6e38] border-t-transparent"></div>
+      <div role="status" aria-label="Loading" className="mx-auto min-h-[60vh] max-w-6xl animate-pulse px-5 py-8">
+        <div className="grid gap-6 md:grid-cols-2">{preview?.image?<img src={preview.image} alt="" className="h-72 w-full rounded-2xl object-cover" decoding="async"/>:<div className="h-72 rounded-2xl bg-[#f2ebe5]"/>}<div>{preview?.name?<h1 className="text-2xl font-semibold">{preview.name}</h1>:<div className="h-8 w-3/4 rounded bg-[#f2ebe5]"/>}{preview?.price&&<p className="mt-3 font-semibold">{preview.price}</p>}<div className="mt-5 h-24 rounded-xl bg-[#f2ebe5]"/></div></div>
       </div>
     );
   }

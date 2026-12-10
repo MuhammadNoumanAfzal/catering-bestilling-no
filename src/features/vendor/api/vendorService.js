@@ -1,6 +1,7 @@
 import { readVendorCatalogue, mergeVendorCatalogue } from './vendorCatalogue.js';
 import { graphqlRequest } from "../../../lib/api/graphqlClient";
 import { getStoredAccessToken } from "../../../lib/auth/authSession";
+import { createCatalogCache } from '../../../utils/catalogCache.js';
 import { adaptApiVendorReview, adaptApiVendorToProfile } from "./vendorMappers";
 import {
   FETCH_VENDOR_CATALOGUE_QUERY,
@@ -89,7 +90,11 @@ export async function fetchVendorProfiles() {
   return vendorProfilesPromise;
 }
 
-export async function fetchVendorProfileBySlug(vendorSlug) {
+const cachedVendor = createCatalogCache();
+export function fetchVendorProfileBySlug(vendorSlug) {
+ return cachedVendor(vendorSlug, getStoredAccessToken(), () => loadVendorProfileBySlug(vendorSlug));
+}
+async function loadVendorProfileBySlug(vendorSlug) {
  let apiVendor;
  try {
   const response=await graphqlRequest({query:FETCH_VENDOR_BY_SLUG_QUERY,variables:{slug:vendorSlug,includeReviewPermissions:Boolean(getStoredAccessToken())}});

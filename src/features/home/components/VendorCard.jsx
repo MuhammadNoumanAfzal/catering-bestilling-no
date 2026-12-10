@@ -34,7 +34,7 @@ export default function VendorCard(props) {
 
     requirePostalCodeForMenu({
       vendor: props,
-      onAvailable: () => navigate(`/vendor/${slug}`, {state: createReturnState(location)}),
+      onAvailable: () => {const path=`/vendor/${slug}`;navigate(path, {state: {...createReturnState(location),catalogPreview:{path,name,image}}});},
     });
   };
 
@@ -49,6 +49,7 @@ export default function VendorCard(props) {
           alt={name}
           className="h-[260px] w-full object-cover transition duration-300 group-hover:scale-105"
           loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           onError={() => {
             setDisplayImage(DEFAULT_VENDOR_IMAGE);

@@ -2,8 +2,6 @@ import { graphqlRequest } from "../../../lib/api/graphqlClient";
 import { mapHomeResponse } from "./homeMappers";
 import { FETCH_HOME_DATA_QUERY } from "./homeQueries";
 import { hydrateRatingsForItems } from "../../../utils/ratingHydrator";
-import { fetchVendorProfiles } from "../../vendor/api/vendorService";
-import { filterVendorsByLocation } from "../../vendor";
 
 export async function fetchHomeContent(filters = {}, signal, onInitialData) {
   const hasLocationSearch = Boolean(filters.postCode || filters.areaName);
@@ -12,31 +10,13 @@ export async function fetchHomeContent(filters = {}, signal, onInitialData) {
     variables: {
       postCode: filters.postCode || null,
       areaName: filters.areaName || null,
-      includeSearchVendors: hasLocationSearch,
     },
     signal,
   });
-  const mapped = mapHomeResponse(response);
+  const mapped = mapHomeResponse(response, {hasLocationSearch});
   if (!signal?.aborted) onInitialData?.(mapped);
-  let fallbackAllVendors = mapped.allVendors || [];
-
-  const shouldLoadFallbackVendors =
-    fallbackAllVendors.length === 0 &&
-    (!hasLocationSearch || !mapped.searchedVendors || mapped.searchedVendors.length === 0);
-
-  if (shouldLoadFallbackVendors) {
-    try {
-      fallbackAllVendors = await fetchVendorProfiles();
-    } catch {
-      fallbackAllVendors = mapped.allVendors || [];
-    }
-  }
-
-  const locationSearchValue = filters.postCode || filters.areaName || "";
-  const fallbackSearchedVendors =
-    hasLocationSearch && (!mapped.searchedVendors || mapped.searchedVendors.length === 0)
-      ? filterVendorsByLocation(fallbackAllVendors, locationSearchValue)
-      : mapped.searchedVendors || [];
+  const fallbackAllVendors = mapped.allVendors || [];
+  const fallbackSearchedVendors = mapped.searchedVendors || [];
 
   const [
     allVendors,

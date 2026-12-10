@@ -27,6 +27,8 @@ function AddOnCard({
       <img
         src={option.image}
         alt={option.label}
+        loading="lazy"
+        decoding="async"
         className="h-[86px] w-full object-cover"
       />
       <div className="p-2.5">

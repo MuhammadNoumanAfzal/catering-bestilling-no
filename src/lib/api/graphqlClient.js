@@ -149,7 +149,12 @@ function translateGraphqlContractError(message) {
   return matchedTranslation?.message ?? message;
 }
 
-async function executeGraphqlRequest({ query, variables = {}, signal, publicRequest = false }) {
+export function inferOperationName(query) {
+  const matches = [...String(query || '').replace(/#[^\n]*/g, '').matchAll(/\b(?:query|mutation|subscription)\s+([_A-Za-z][_0-9A-Za-z]*)\b/g)];
+  return matches.length === 1 ? matches[0][1] : undefined;
+}
+
+async function executeGraphqlRequest({ query, variables = {}, signal, publicRequest = false, operationName }) {
   const headers = {
     "Content-Type": "application/json",
     "Accept-Language": "en",
@@ -168,6 +173,7 @@ async function executeGraphqlRequest({ query, variables = {}, signal, publicRequ
     body: JSON.stringify({
       query,
       variables,
+      operationName: operationName || inferOperationName(query),
     }),
   });
 

@@ -252,9 +252,10 @@ export default function VendorProfilePage() {
   }, [orderSummary, vendor]);
 
   if (loading) {
+    const preview=location.state?.catalogPreview?.path===location.pathname?location.state.catalogPreview:null;
     return (
-      <div className="flex min-h-[60vh] items-center justify-center bg-[#fffaf6]">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#cf6e38] border-t-transparent"></div>
+      <div role="status" aria-label="Loading" className="mx-auto min-h-[60vh] max-w-6xl animate-pulse px-5 py-8">
+        {preview?.image?<img src={preview.image} alt="" className="h-52 w-full rounded-2xl object-cover" decoding="async"/>:<div className="h-52 rounded-2xl bg-[#f2ebe5]"/>}{preview?.name?<h1 className="mt-6 text-2xl font-semibold">{preview.name}</h1>:<div className="mt-6 h-8 w-2/5 rounded bg-[#f2ebe5]"/>}<div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">{[0,1,2].map(i=><div key={i} className="h-48 rounded-xl bg-[#f2ebe5]"/>)}</div>
       </div>
     );
   }

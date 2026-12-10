@@ -34,7 +34,7 @@ export default function MenuCard({
       vendor: vendorData,
       onAvailable: () => {
         navigate(menuPath, {
-          state: createReturnState(location),
+          state: {...createReturnState(location),catalogPreview:{path:menuPath,name:title,image,price}},
         });
       },
     });
@@ -49,6 +49,8 @@ export default function MenuCard({
         <img
           src={image}
           alt={title}
+          loading="lazy"
+          decoding="async"
           className="h-[200px] w-full object-cover transition duration-300 group-hover:scale-105 sm:h-[220px] md:h-[260px]"
         />
       </div>

@@ -5,6 +5,7 @@ import { useBrowseFilters } from "../../app/context/BrowseFiltersContext";
 import { useAuth } from "../auth";
 import { showAuthErrorAlert } from "../../utils/alerts";
 import { isVendorAvailableForPostalCode } from "../vendor/services";
+import { graphqlRequest } from '../../lib/api/graphqlClient';
 
 const noop = () => false;
 
@@ -98,7 +99,16 @@ export function PostalCodePromptProvider({ children }) {
 
   const continueIfAvailable = useCallback(
     async ({ vendor, postalCode, onAvailable }) => {
-      if (vendor && postalCode && !isVendorAvailableForPostalCode(vendor, postalCode)) {
+      let available;
+      if (vendor?.postalCoverageLoaded === false && postalCode) {
+        try {
+          const data = await graphqlRequest({query:'query VendorDeliveryCoverage($postCode: String!) { vendors(postCode: $postCode) { edges { node { id slug } } } }',variables:{postCode:postalCode},publicRequest:true});
+          if (!Array.isArray(data?.vendors?.edges)) throw new Error('Coverage unavailable');
+          available = data.vendors.edges.some(({node}) => vendor.id && node?.id === vendor.id || vendor.slug && node?.slug === vendor.slug);
+        }
+        catch { await showAuthErrorAlert(t('home.coverageUnavailable', {defaultValue:'Delivery availability could not be checked. Please try again.'})); return false; }
+      }
+      if (vendor && postalCode && !(available ?? isVendorAvailableForPostalCode(vendor, postalCode))) {
         await showUnavailableMessage(t);
         if (promptState?.mode === "checkout") return false;
       }

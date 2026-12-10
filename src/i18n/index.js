@@ -1,21 +1,17 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import { DEFAULT_LANGUAGE, readSavedLanguage } from "./languagePreferences";
-import en from "./locales/en";
-import no from "./locales/no";
-
-const resources = {
-  en: {
-    translation: en,
-  },
-  no: {
-    translation: no,
+const localeBackend = {
+  type: 'backend',
+  init() {},
+  read(language, namespace, callback) {
+    const load = /^(no|nb|nn)/i.test(language) ? import('./locales/no') : import('./locales/en');
+    load.then(module => callback(null, module.default), error => callback(error, false));
   },
 };
 
 if (!i18n.isInitialized) {
-  i18n.use(initReactI18next).init({
-    resources,
+  i18n.use(localeBackend).use(initReactI18next).init({
     lng: readSavedLanguage(),
     fallbackLng: DEFAULT_LANGUAGE,
     interpolation: {
@@ -25,7 +21,7 @@ if (!i18n.isInitialized) {
 }
 
 if (typeof document !== "undefined") {
-  document.documentElement.lang = i18n.language;
+  document.documentElement.lang = i18n.language || readSavedLanguage();
   document.documentElement.translate = false;
   document.documentElement.classList.add("notranslate");
   document.body?.classList.add("notranslate");

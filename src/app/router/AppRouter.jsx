@@ -1,17 +1,17 @@
-import OffersPage from '../../features/offers/OffersPage';
 import { Suspense, lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
-import CheckoutLayout from "../layouts/CheckoutLayout";
 import RouteScrollManager from "./RouteScrollManager";
 import {
   AuthLayout,
 } from "../../features/auth";
-import VendorDashboardLayout from "../../features/vendorDashboard/layouts/VendorDashboardLayout";
 import { BrowseFiltersProvider } from "../context/BrowseFiltersContext";
 import { PostalCodePromptProvider } from "../../features/location/PostalCodePromptContext";
 
 const DifferencePaymentPage = lazy(() => import("../../features/payments/DifferencePaymentPage.jsx"));
+const OffersPage = lazy(() => import('../../features/offers/OffersPage'));
+const CheckoutLayout = lazy(() => import('../layouts/CheckoutLayout'));
+const VendorDashboardLayout = lazy(() => import('../../features/vendorDashboard/layouts/VendorDashboardLayout'));
 const PaymentCheckoutPage = lazy(() => import("../../features/payments/PaymentCheckoutPage.jsx"));
 
 const SignUpPage = lazy(() =>
@@ -39,11 +39,7 @@ const ResetPasswordPage = lazy(() =>
     default: module.ResetPasswordPage,
   })),
 );
-const HomePage = lazy(() =>
-  import("../../features/home").then((module) => ({
-    default: module.HomePage,
-  })),
-);
+const HomePage = lazy(() => import('../../features/home/pages/HomePage'));
 const ProductListingPage = lazy(() =>
   import("../../features/home").then((module) => ({
     default: module.ProductListingPage,
@@ -70,31 +66,11 @@ const TermsPage = lazy(() => import("../../features/legal/pages/TermsPage"));
 const PrivacyPolicyPage = lazy(() =>
   import("../../features/legal/pages/PrivacyPolicyPage"),
 );
-const OrderConfirmedPage = lazy(() =>
-  import("../../features/order").then((module) => ({
-    default: module.OrderConfirmedPage,
-  })),
-);
-const MenuDetailsPage = lazy(() =>
-  import("../../features/menu").then((module) => ({
-    default: module.MenuDetailsPage,
-  })),
-);
-const VendorProfilePage = lazy(() =>
-  import("../../features/vendor").then((module) => ({
-    default: module.VendorProfilePage,
-  })),
-);
-const VendorReviewsPage = lazy(() =>
-  import("../../features/vendor").then((module) => ({
-    default: module.VendorReviewsPage,
-  })),
-);
-const CheckoutPage = lazy(() =>
-  import("../../features/checkOut").then((module) => ({
-    default: module.CheckoutPage,
-  })),
-);
+const OrderConfirmedPage = lazy(() => import('../../features/order/pages/OrderConfirmedPage'));
+const MenuDetailsPage = lazy(() => import('../../features/menu/pages/MenuDetailsPage'));
+const VendorProfilePage = lazy(() => import('../../features/vendor/pages/VendorProfilePage'));
+const VendorReviewsPage = lazy(() => import('../../features/vendor/pages/VendorReviewsPage'));
+const CheckoutPage = lazy(() => import('../../features/checkOut/pages/CheckoutPage'));
 const VendorDashboardHomePage = lazy(() =>
   import("../../features/vendorDashboard/pages/VendorDashboardHomePage"),
 );

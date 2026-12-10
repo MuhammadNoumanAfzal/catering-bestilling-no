@@ -16,6 +16,7 @@ const initialState = {
   currentVendor: null,
   status: "idle",
   error: null,
+  requestId: null,
 };
 
 const vendorSlice = createSlice({
@@ -30,15 +31,18 @@ const vendorSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchVendorProfile.pending, (state) => {
+      .addCase(fetchVendorProfile.pending, (state, action) => {
         state.status = "loading";
         state.error = null;
+        state.requestId = action.meta.requestId;
       })
       .addCase(fetchVendorProfile.fulfilled, (state, action) => {
+        if (state.requestId !== action.meta.requestId) return;
         state.status = "succeeded";
         state.currentVendor = action.payload;
       })
       .addCase(fetchVendorProfile.rejected, (state, action) => {
+        if (state.requestId !== action.meta.requestId) return;
         state.status = "failed";
         state.error = action.payload || "Failed to load vendor profile.";
       });

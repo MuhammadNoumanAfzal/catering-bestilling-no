@@ -14,7 +14,7 @@ export function useVendorProfile(vendorSlug) {
   const error = useSelector(selectVendorError);
   const vendor = storedVendor?.slug === vendorSlug ? storedVendor : null;
   const isLoading =
-    Boolean(vendorSlug) && (status === "idle" || status === "loading");
+    Boolean(vendorSlug) && (status === 'idle' || status === 'loading' || (!vendor && status !== 'failed'));
 
   useEffect(() => {
     if (!vendorSlug) {

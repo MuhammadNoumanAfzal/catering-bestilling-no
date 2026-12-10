@@ -5,7 +5,8 @@ export const fetchHomeData = createAsyncThunk(
   "home/fetchHomeData",
   async (filters = {}, { rejectWithValue, signal, dispatch, requestId }) => {
     try {
-      return await fetchHomeContent(filters, signal, data => dispatch({type:'home/initialDataReceived',payload:data,meta:{requestId}}));
+      const data = await fetchHomeContent(filters, signal, data => dispatch({type:'home/initialDataReceived',payload:data,meta:{requestId}}));
+      return {...data, fetchedAt: Date.now()};
     } catch (error) {
       if (error?.name === "AbortError") {
         throw error;
@@ -14,6 +15,10 @@ export const fetchHomeData = createAsyncThunk(
       return rejectWithValue(error.message || "Failed to fetch home data.");
     }
   },
+  {condition: (filters, {getState}) => {
+    const home = getState().home;
+    return !(home.resultsFilterKey === JSON.stringify(filters || {}) && home.lastFetchedAt && Date.now() - home.lastFetchedAt < 60000);
+  }},
 );
 
 const initialState = {
@@ -26,6 +31,9 @@ const initialState = {
   error: null,
   hasLoadedOnce: false,
   currentRequestId: null,
+  resultsFilterKey: null,
+  requestFilterKey: null,
+  lastFetchedAt: 0,
 };
 
 const homeSlice = createSlice({
@@ -38,11 +46,14 @@ const homeSlice = createSlice({
         state.status = "loading";
         state.error = null;
         state.currentRequestId = action.meta.requestId;
+        state.requestFilterKey = JSON.stringify(action.meta.arg || {});
       })
       .addCase('home/initialDataReceived', (state, action) => {
         if (state.currentRequestId !== action.meta.requestId) return;
         Object.assign(state, action.payload);
+        state.resultsFilterKey = state.requestFilterKey;
         state.hasLoadedOnce = true;
+        state.resultsFilterKey = state.requestFilterKey;
       })
       .addCase(fetchHomeData.fulfilled, (state, action) => {
         if (state.currentRequestId !== action.meta.requestId) return;
@@ -53,6 +64,7 @@ const homeSlice = createSlice({
         state.featuredVendors = action.payload.featuredVendors;
         state.popularVendors = action.payload.popularVendors;
         state.popularProducts = action.payload.popularProducts;
+        state.lastFetchedAt = action.payload.fetchedAt;
       })
       .addCase(fetchHomeData.rejected, (state, action) => {
         if (state.currentRequestId !== action.meta.requestId) return;

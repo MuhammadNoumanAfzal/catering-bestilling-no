@@ -31,6 +31,8 @@ function IncludedMenuRow({ allergens, description, image, label }) {
         <img
           src={image}
           alt={label}
+          loading="lazy"
+          decoding="async"
           className="h-9 w-12 rounded-[8px] object-cover shadow-[0_6px_12px_rgba(55,34,19,0.07)]"
         />
         <div className="min-w-0 flex-1">
@@ -94,6 +96,8 @@ function IncludedMenuDetailsModal({ includedMenuItems, isOpen, onClose }) {
                     <img
                       src={includedItem.image}
                       alt={includedItem.label}
+                      loading="lazy"
+                      decoding="async"
                       className="h-20 w-24 rounded-[10px] object-cover"
                     />
 

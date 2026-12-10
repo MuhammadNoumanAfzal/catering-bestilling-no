@@ -382,7 +382,8 @@ return [
       category: normalizedCategoryFilter,
       deliveryDate,
       deliveryTime,
-      locationFilter: activeHomeLocationFilter,
+      // The backend applies the submitted location; draft input must not filter locally.
+      locationFilter: '',
       otherFilters,
       searchQuery: normalizedSearchQuery,
       selectedDietary,
@@ -393,6 +394,8 @@ return [
     }),
     [
       activeHomeLocationFilter,
+      appliedSearchFilters.postCode,
+      appliedSearchFilters.areaName,
       attendeeCount,
       deliveryDate,
       deliveryTime,

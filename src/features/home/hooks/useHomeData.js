@@ -22,7 +22,9 @@ export function useHomeData(filters = {}) {
   const status = useSelector(selectHomeStatus);
   const error = useSelector(selectHomeError);
   const hasLoadedOnce = useSelector(selectHomeHasLoadedOnce);
+  const resultsFilterKey = useSelector(state => state.home.resultsFilterKey);
   const serializedFilters = JSON.stringify(filters);
+  const sameResults = resultsFilterKey === serializedFilters;
 
   useEffect(() => {
     const request = dispatch(fetchHomeData(filters));
@@ -33,11 +35,11 @@ export function useHomeData(filters = {}) {
   }, [dispatch, serializedFilters]);
 
   return {
-    allVendors,
-    searchedVendors,
-    featuredVendors,
-    popularVendors,
-    popularProducts,
+    allVendors: sameResults ? allVendors : [],
+    searchedVendors: sameResults ? searchedVendors : [],
+    featuredVendors: sameResults ? featuredVendors : [],
+    popularVendors: sameResults ? popularVendors : [],
+    popularProducts: sameResults ? popularProducts : [],
     status,
     error,
     hasLoadedOnce,

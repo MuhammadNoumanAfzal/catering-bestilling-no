@@ -19,5 +19,3 @@ export {
   isVendorClosedOnDate,
   isVendorDeliverySlotAvailable,
 } from "./services";
-export { default as VendorProfilePage } from "./pages/VendorProfilePage";
-export { default as VendorReviewsPage } from "./pages/VendorReviewsPage";

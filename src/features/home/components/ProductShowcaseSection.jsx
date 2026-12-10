@@ -36,7 +36,7 @@ export function ProductItem({
       vendor: vendorData,
       onAvailable: () => {
         navigate(productPath, {
-          state: createReturnState(location),
+          state: {...createReturnState(location),catalogPreview:{path:productPath,name,image,price}},
         });
       },
     });
@@ -51,6 +51,8 @@ export function ProductItem({
         <img
           src={image}
           alt={name}
+          loading="lazy"
+          decoding="async"
           className="h-[184px] w-full object-cover transition duration-300 group-hover:scale-105 sm:h-[168px]"
         />
       </div>

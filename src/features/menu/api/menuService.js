@@ -1,5 +1,7 @@
 import {resolveMenuName} from "../utils/menuRoutes.js";
 import { graphqlRequest } from "../../../lib/api/graphqlClient";
+import { getStoredAccessToken } from '../../../lib/auth/authSession';
+import { createCatalogCache } from '../../../utils/catalogCache.js';
 import { isPublicVendorVisible } from "../../vendor/api/publicVisibility";
 import { independentAddOnsEnabled, isIndependentAddOn, isDirectlyOrderableProduct } from "../utils/addOnTypes";
 import {
@@ -129,7 +131,11 @@ async function hydrateMenuVendorRating(vendorProfile, vendorSlug) {
   }
 }
 
-export async function fetchMenuDetails({ itemId, vendorSlug }) {
+const menuDetailsCache = createCatalogCache();
+export function fetchMenuDetails({ itemId, vendorSlug }) {
+ return menuDetailsCache(JSON.stringify([itemId, vendorSlug]), getStoredAccessToken(), () => loadMenuDetails({itemId, vendorSlug}));
+}
+async function loadMenuDetails({ itemId, vendorSlug }) {
   if (!/^\d+$/.test(itemId)) {
     const profile=await fetchVendorProfileBySlug(vendorSlug);
     const items=(profile?.menuSections||[]).flatMap(section=>section.items||section.menuItems||[]);

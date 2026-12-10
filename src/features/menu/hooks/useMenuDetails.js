@@ -10,13 +10,17 @@ import { fetchProductDetails } from "../store/menuSlice";
 
 export function useMenuDetails({ itemId, vendorSlug }) {
   const dispatch = useDispatch();
-  const menuItem = useSelector(selectCurrentProduct);
-  const vendor = useSelector(selectAssociatedVendor);
+  const storedItem = useSelector(selectCurrentProduct);
+  const storedVendor = useSelector(selectAssociatedVendor);
+  const storedKey = useSelector(state => state.menu.currentKey);
+  const matches = storedKey === JSON.stringify([itemId, vendorSlug]);
+  const menuItem = matches ? storedItem : null;
+  const vendor = matches ? storedVendor : null;
   const status = useSelector(selectMenuStatus);
   const error = useSelector(selectMenuError);
   const isLoading =
     Boolean(itemId && vendorSlug) &&
-    (status === "idle" || status === "loading");
+    (status === 'idle' || status === 'loading' || (!menuItem && status !== 'failed'));
 
   useEffect(() => {
     if (!itemId || !vendorSlug) {

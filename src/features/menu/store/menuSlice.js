@@ -19,6 +19,8 @@ const initialState = {
   associatedVendor: null,
   status: "idle",
   error: null,
+  currentKey: null,
+  requestId: null,
 };
 
 const menuSlice = createSlice({
@@ -34,16 +36,20 @@ const menuSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchProductDetails.pending, (state) => {
+      .addCase(fetchProductDetails.pending, (state, action) => {
         state.status = "loading";
         state.error = null;
+        state.requestId = action.meta.requestId;
       })
       .addCase(fetchProductDetails.fulfilled, (state, action) => {
+        if (state.requestId !== action.meta.requestId) return;
         state.status = "succeeded";
         state.currentProduct = action.payload.product;
         state.associatedVendor = action.payload.vendor;
+        state.currentKey = JSON.stringify([action.meta.arg.itemId, action.meta.arg.vendorSlug]);
       })
       .addCase(fetchProductDetails.rejected, (state, action) => {
+        if (state.requestId !== action.meta.requestId) return;
         state.status = "failed";
         state.error = action.payload || "Failed to load product details.";
       });

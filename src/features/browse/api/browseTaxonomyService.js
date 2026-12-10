@@ -3,6 +3,11 @@ import { independentAddOnsEnabled, isIndependentAddOn, standaloneProductFields, 
 import { toCustomerVatInclusivePrice } from "../../pricing/customerPricing";
 import { graphqlRequest } from "../../../lib/api/graphqlClient";
 import { hydrateRatingsForItems } from "../../../utils/ratingHydrator";
+import { createCatalogCache } from '../../../utils/catalogCache.js';
+import { getStoredAccessToken } from '../../../lib/auth/authSession';
+
+const taxonomyCache = createCatalogCache();
+const browseCache = createCatalogCache();
 
 const DAY_MAP = {
   su: 0,
@@ -576,8 +581,9 @@ function mapConnectionPayload(connection, mode) {
   };
 }
 
-export async function fetchFoodTypes() {
-  const data = await graphqlRequest({ query: GET_FOOD_TYPES_QUERY });
+export function fetchFoodTypes() { return taxonomyCache('foodTypes', 'public', loadFoodTypes); }
+async function loadFoodTypes() {
+  const data = await graphqlRequest({ query: GET_FOOD_TYPES_QUERY, publicRequest: true });
   return Array.isArray(data?.foodTypes)
     ? data.foodTypes.map((item) => ({ ...item, iconUrl: resolveIconUrl(item?.iconUrl) }))
     : [];
@@ -590,7 +596,10 @@ export async function fetchOccasions() {
     : [];
 }
 
-export async function browseProductsByFoodType(variables) {
+export function browseProductsByFoodType(variables) {
+  return browseCache(JSON.stringify(['food', variables]), getStoredAccessToken(), () => loadProductsByFoodType(variables));
+}
+async function loadProductsByFoodType(variables) {
   const data = await graphqlRequest({
     query: BROWSE_PRODUCTS_BY_FOOD_TYPE_QUERY,
     variables,
@@ -602,7 +611,10 @@ export async function browseProductsByFoodType(variables) {
   return payload;
 }
 
-export async function browseProductsByOccasion(variables) {
+export function browseProductsByOccasion(variables) {
+  return browseCache(JSON.stringify(['occasion', variables]), getStoredAccessToken(), () => loadProductsByOccasion(variables));
+}
+async function loadProductsByOccasion(variables) {
   const data = await graphqlRequest({
     query: BROWSE_PRODUCTS_BY_OCCASION_QUERY,
     variables,
@@ -651,8 +663,9 @@ const BROWSE_MENUS_QUERY = `
   }
 `;
 
-export async function fetchBrowseFilterOptions() {
-  const data = await graphqlRequest({ query: BROWSE_FILTER_OPTIONS_QUERY });
+export function fetchBrowseFilterOptions() { return taxonomyCache('filterOptions', 'public', loadBrowseFilterOptions); }
+async function loadBrowseFilterOptions() {
+  const data = await graphqlRequest({ query: BROWSE_FILTER_OPTIONS_QUERY, publicRequest: true });
   const options = data?.browseFilterOptions || {};
   return {
     foodTypes: Array.isArray(options.foodTypes) ? options.foodTypes.map((item) => ({ ...item, iconUrl: resolveIconUrl(item?.iconUrl) })) : [],
