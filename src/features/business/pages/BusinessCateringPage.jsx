@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, ClipboardList, MapPin, Phone, Utensils } from "lucide-react";
-import { COMPANY_EMAIL, COMPANY_PHONE_DISPLAY, COMPANY_PHONE_LINK } from "../../../constants/companyContact";
+import { ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, ClipboardList, Mail, MapPin, Utensils } from "lucide-react";
+import { COMPANY_EMAIL } from "../../../constants/companyContact";
 import "./businessCatering.css";
 
 const copy = {
@@ -161,7 +161,7 @@ export default function BusinessCateringPage() {
       <section className="gc-faq-band" id="business-faq"><div className="gc-business-section gc-faq-layout"><header><p className="gc-eyebrow">{c.faq}</p><h2>{c.faqTitle}</h2><a className="gc-text-link" href={`mailto:${COMPANY_EMAIL}`}>{COMPANY_EMAIL}<ArrowUpRight size={17} /></a></header>
         <div>{c.faqs.map(([question, answer]) => <details name="business-faq" key={question}><summary>{question}<ChevronDown size={19} /></summary><p>{answer}</p></details>)}</div>
       </div></section>
-      <section className="gc-closing"><div><p className="gc-eyebrow">GO CATERING</p><h2>{c.closing}</h2><p>{c.closingText}</p><div className="gc-closing-actions"><Link className="gc-button" to={browse}>{c.browse}<ArrowRight size={18} /></Link><a href={`tel:${COMPANY_PHONE_LINK}`}><Phone size={17} />{COMPANY_PHONE_DISPLAY}</a></div></div></section>
+      <section className="gc-closing"><div><p className="gc-eyebrow">GO CATERING</p><h2>{c.closing}</h2><p>{c.closingText}</p><div className="gc-closing-actions"><Link className="gc-button" to={browse}>{c.browse}<ArrowRight size={18} /></Link><a href={`mailto:${COMPANY_EMAIL}`}><Mail size={17} />{COMPANY_EMAIL}</a></div></div></section>
     </div>
   );
 }

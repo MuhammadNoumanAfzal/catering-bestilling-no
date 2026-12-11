@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { Bell, CreditCard, MessageCircle, PackageCheck, Star, Utensils } from "lucide-react";
 
 const TYPE_STYLES = {
@@ -51,6 +52,7 @@ export default function NotificationPopover({
   notifications,
   className = "",
   onNotificationClick,
+  onClose,
 }) {
   const { t } = useTranslation();
   const unreadCount = notifications.filter((item) => item.unread).length;
@@ -68,6 +70,13 @@ export default function NotificationPopover({
             {t("nav.notificationSummary", { count: unreadCount })}
           </p>
         </div>
+        <Link
+          to="/client-dashboard/notifications"
+          onClick={onClose}
+          className="rounded-lg px-2 py-2 text-sm font-semibold text-[#c85e2f] transition hover:bg-[#fff1e8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c85e2f]"
+        >
+          {t("nav.seeAllNotifications")}
+        </Link>
       </div>
 
       <div className="max-h-[min(68vh,420px)] overflow-y-auto bg-transparent px-3 py-3 sm:max-h-[420px]">

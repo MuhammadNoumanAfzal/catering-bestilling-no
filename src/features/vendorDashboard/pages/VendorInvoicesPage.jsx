@@ -1,5 +1,4 @@
-import { formatMoney, parseMoney } from "../../pricing/formatMoney.js";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FiSearch } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
@@ -18,44 +17,11 @@ import {
   PAGE_SIZE,
 } from "../components/invoices/invoiceUtils";
 
-const parseMoneyValue = parseMoney;
-
-const formatMoneyValue = formatMoney;
-
-function isInvoicePaid(invoice) {
-  const status = `${invoice.statusKey || invoice.status || ""}`.toLowerCase();
-  return status === "paid" || status === "completed" || status === "delivered";
-}
-
-function isInvoiceOverdue(invoice) {
-  const status = `${invoice.statusKey || invoice.status || ""}`.toLowerCase();
-  return status === "overdue";
-}
-
-function isInvoicePending(invoice) {
-  const status = `${invoice.statusKey || invoice.status || ""}`.toLowerCase();
-  return status === "pending" || status === "unpaid" || status === "reported" || status === "overdue";
-}
-
-function isCurrentMonth(dateValue) {
-  if (!dateValue) {
-    return false;
-  }
-
-  const parsedDate = new Date(dateValue);
-
-  if (Number.isNaN(parsedDate.getTime())) {
-    return false;
-  }
-
-  const today = new Date();
-  return parsedDate.getFullYear() === today.getFullYear() && parsedDate.getMonth() === today.getMonth();
-}
 export default function VendorInvoicesPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const { records, isLoading, error } =
+  const { records, overview, totals, isLoading, error } =
     useSelector((state) => state.invoices);
 
   const [searchValue, setSearchValue] = useState("");
@@ -117,7 +83,7 @@ export default function VendorInvoicesPage() {
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, []);
-
+
   const filteredRecords = records;
 
   const filteredTotalPages = Math.max(1, Math.ceil(filteredRecords.length / PAGE_SIZE));
@@ -129,62 +95,6 @@ export default function VendorInvoicesPage() {
   const startIndex =
     filteredRecords.length === 0 ? 0 : (safeCurrentPage - 1) * PAGE_SIZE + 1;
   const endIndex = Math.min(safeCurrentPage * PAGE_SIZE, filteredRecords.length);
-
-  const filteredOverview = useMemo(
-    () => [
-      {
-        labelKey: "vendorPanel.invoices.overview.totalInvoices",
-        value: filteredRecords.length,
-      },
-      {
-        labelKey: "vendorPanel.invoices.overview.paidInvoices",
-        value: filteredRecords.filter(isInvoicePaid).length,
-      },
-      {
-        labelKey: "vendorPanel.invoices.overview.unpaidInvoices",
-        value: filteredRecords.filter((invoice) => !isInvoicePaid(invoice)).length,
-      },
-      {
-        labelKey: "vendorPanel.invoices.overview.overdueInvoices",
-        value: filteredRecords.filter(isInvoiceOverdue).length,
-      },
-    ],
-    [filteredRecords],
-  );
-  const filteredTotals = useMemo(() => {
-    const getAmount = (invoice) => parseMoneyValue(invoice.amountRaw ?? invoice.amount);
-    const getDueAmount = (invoice) => parseMoneyValue(invoice.dueAmountRaw ?? invoice.dueAmount ?? invoice.amountRaw ?? invoice.amount);
-    const currency = filteredRecords.find((invoice) => invoice.currency)?.currency || "NOK";
-    const totalSpent = filteredRecords.reduce((sum, invoice) => sum + getAmount(invoice), 0);
-    const thisMonthSpent = filteredRecords
-      .filter((invoice) => isCurrentMonth(invoice.issuedOnRaw || invoice.dueDateRaw || invoice.eventDateRaw))
-      .reduce((sum, invoice) => sum + getAmount(invoice), 0);
-    const pendingAmount = filteredRecords
-      .filter(isInvoicePending)
-      .reduce((sum, invoice) => sum + getDueAmount(invoice), 0);
-    const overdueAmount = filteredRecords
-      .filter(isInvoiceOverdue)
-      .reduce((sum, invoice) => sum + getDueAmount(invoice), 0);
-
-    return [
-      {
-        labelKey: "vendorPanel.invoices.overview.totalSpent",
-        value: formatMoneyValue(totalSpent, currency),
-      },
-      {
-        labelKey: "vendorPanel.invoices.overview.thisMonth",
-        value: formatMoneyValue(thisMonthSpent, currency),
-      },
-      {
-        labelKey: "vendorPanel.invoices.overview.pendingAmount",
-        value: formatMoneyValue(pendingAmount, currency),
-      },
-      {
-        labelKey: "vendorPanel.invoices.overview.overdueAmount",
-        value: formatMoneyValue(overdueAmount, currency),
-      },
-    ];
-  }, [filteredRecords]);
 
   if (isLoading && records.length === 0) {
     return <DashboardLoadingState title="Loading invoice activity" description="Gathering your invoice, payment, and due-date records." rows={5} columns={7} />;
@@ -211,7 +121,7 @@ export default function VendorInvoicesPage() {
       </section>
 
       <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        {filteredOverview.map((item) => (
+        {overview.map((item) => (
           <InvoiceOverviewCard key={item.labelKey} {...item} />
         ))}
       </section>
@@ -239,7 +149,7 @@ export default function VendorInvoicesPage() {
 
         <div className="px-4 py-4 md:px-5">
         <div className="grid grid-cols-2 gap-3 border-b border-[#ece4dc] pb-4 xl:grid-cols-4">
-          {filteredTotals.map((item) => (
+          {totals.map((item) => (
             <InvoiceTotalCard key={item.labelKey} {...item} />
           ))}
         </div>

@@ -56,6 +56,7 @@ const FETCH_INVOICES_QUERY = `
           invoiceNumber
           invoiceRevision
           status
+          paymentStatus
           issuedOn
           dueDate
           paidOn
@@ -564,7 +565,8 @@ function buildTotals(summary = {}) {
 
 function mapInvoiceListNode(node) {
   const pricing = node.pricing || {};
-  const status = mapInvoiceStatus(node.status);
+  const cancelled = [node.status, node.paymentStatus].some((value) => /^(cancelled|canceled)$/i.test(String(value || "").trim()));
+  const status = mapInvoiceStatus(cancelled ? "CANCELLED" : node.status);
   const currency = node.currency || "NOK";
   const orderId = node.id || node.order?.id || "";
   const grossAmount = resolveGrossInvoiceAmount(node, pricing);
@@ -893,7 +895,10 @@ export const fetchInvoices = createAsyncThunk(
         },
       });
 
-      const summary = response.invoiceSummary || {};
+      if (!response.invoiceSummary) {
+        throw new Error("Unable to load invoice summary.");
+      }
+      const summary = response.invoiceSummary;
       const connection = response.clientOrders || {};
 
       return {

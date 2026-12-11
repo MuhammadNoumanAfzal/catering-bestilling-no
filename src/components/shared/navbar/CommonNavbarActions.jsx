@@ -67,6 +67,7 @@ export default function CommonNavbarActions({
             <NotificationPopover
               notifications={notifications}
               onNotificationClick={onNotificationClick}
+              onClose={onNotificationToggle}
             />
           ) : null}
         </div>

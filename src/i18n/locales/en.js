@@ -41,6 +41,7 @@ const en = {
     signIn: "Sign in",
     logout: "Logout",
     notifications: "Notifications",
+    seeAllNotifications: "See all",
     notificationSummary_one: "{{count}} unread update",
     notificationSummary_other: "{{count}} unread updates",
     notificationsEmptyTitle: "No notifications yet",

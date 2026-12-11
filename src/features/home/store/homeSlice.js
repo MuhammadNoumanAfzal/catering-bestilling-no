@@ -53,7 +53,8 @@ const homeSlice = createSlice({
         Object.assign(state, action.payload);
         state.resultsFilterKey = state.requestFilterKey;
         state.hasLoadedOnce = true;
-        state.resultsFilterKey = state.requestFilterKey;
+        state.status = "succeeded";
+        state.lastFetchedAt = Date.now();
       })
       .addCase(fetchHomeData.fulfilled, (state, action) => {
         if (state.currentRequestId !== action.meta.requestId) return;

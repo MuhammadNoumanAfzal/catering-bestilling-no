@@ -1,9 +1,13 @@
+export function getOsloDateTime(now = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Oslo", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(now).map(({ type, value }) => [type, value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+
 export function getTodayDateValue() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  return getOsloDateTime().date;
 }
 
 function normalizeTimeValue(timeValue) {
@@ -202,7 +206,8 @@ export function validateOrderSummaryBasics({
     return message("selectDeliveryDate", "Please select a delivery date.");
   }
 
-  if (normalizedDate < getTodayDateValue()) {
+  const osloNow = getOsloDateTime();
+  if (normalizedDate < osloNow.date) {
     return message("futureDeliveryDate", "Please select today or a future delivery date.");
   }
 
@@ -210,12 +215,11 @@ export function validateOrderSummaryBasics({
     return message("selectDeliveryTime", "Please select a delivery time.");
   }
 
-  if (normalizedDate === getTodayDateValue()) {
+  if (normalizedDate === osloNow.date) {
     const selectedMinutes = normalizeTimeValue(normalizedTime);
 
     if (selectedMinutes != null) {
-      const now = new Date();
-      const currentMinutes = now.getHours() * 60 + now.getMinutes();
+      const currentMinutes = osloNow.minutes;
 
       if (selectedMinutes < currentMinutes) {
         return message("futureDeliveryTimeToday", "Please select a future delivery time for today.");

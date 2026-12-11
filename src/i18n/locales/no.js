@@ -41,6 +41,7 @@ const no = {
     signIn: "Logg inn",
     logout: "Logg ut",
     notifications: "Varsler",
+    seeAllNotifications: "Se alle",
     notificationSummary_one: "{{count}} ulest oppdatering",
     notificationSummary_other: "{{count}} uleste oppdateringer",
     notificationsEmptyTitle: "Ingen varsler ennå",

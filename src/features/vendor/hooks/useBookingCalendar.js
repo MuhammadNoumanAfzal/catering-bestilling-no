@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../../auth";
 import { fetchAvailableDeliverySlots } from "../../checkOut/api";
 import { hasBookableSlot } from "../services/bookingAvailability";
+import { getTodayDateValue } from "../../order/utils/orderFlowValidation";
 
 export function useBookingCalendar(vendors, month, enabled) {
   const { isLoggedIn } = useAuth();
@@ -20,13 +21,12 @@ export function useBookingCalendar(vendors, month, enabled) {
     let cancelled = false;
     let nextDay = 1;
     const lastDay = new Date(year, monthIndex + 1, 0).getDate();
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = getTodayDateValue();
     async function worker() {
       while (!cancelled && nextDay <= lastDay) {
         const day = nextDay++;
         const date = `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-        let available = new Date(year, monthIndex, day) >= today;
+        let available = date >= today;
         for (const vendor of bookingVendors) {
           if (available === false || cancelled) break;
           try {

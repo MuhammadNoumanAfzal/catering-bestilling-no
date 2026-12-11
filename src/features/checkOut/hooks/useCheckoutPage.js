@@ -3,6 +3,7 @@ import {graphqlRequest} from '../../../lib/api/graphqlClient';
 import useOfferRestoration from '../../offers/useOfferRestoration';
 import { offerMatchesCheckout, restoreCatalogueSummary } from '../../offers/offerModel';
 import {paymentPagePath} from "../../payments/checkoutModel.js";
+import { checkoutPaymentUrl } from "../../payments/dinteroClient.js";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import i18n from "../../../i18n";
@@ -531,9 +532,11 @@ export function useCheckoutPage() {
         const messages = collectAvailabilityMessages(cart?.orderSummary?.availability);
         if (getVendorTotals(cart).pricingMismatch) messages.push(i18n.t("checkout.priceMismatch"));
 
-        if (messages.length === 0) {
+    if (messages.length === 0 && cart?.orderSummary?.availability?.isValid !== false) {
           return [];
         }
+
+    if (messages.length === 0) messages.push(i18n.t("checkout.unavailable"));
 
         return messages.map((message) => `${cart.vendor.name}: ${message}`);
       }),
@@ -1067,6 +1070,15 @@ export function useCheckoutPage() {
         .filter(Boolean)
         .join(", ");
       if (placedOrders.length === 1) {
+        if (placedOrders[0].paymentUrl) {
+          try {
+            const url = checkoutPaymentUrl(placedOrders[0].paymentUrl);
+            window.location.assign(url);
+            return;
+          } catch {
+            // The order exists; use its payment page to recover without placing it again.
+          }
+        }
         navigate(paymentPagePath(placedOrders[0].orderId));
         return;
       }

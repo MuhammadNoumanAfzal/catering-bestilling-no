@@ -151,6 +151,7 @@ export default function HomeNavbar() {
                 {isNotificationOpen ? (
                   <NotificationPopover
                     notifications={notifications}
+                    onClose={() => setIsNotificationOpen(false)}
                     className="right-0 top-[calc(100%+14px)]"
                     onNotificationClick={(notification) =>
                       openNotification(notification, {
@@ -344,6 +345,7 @@ export default function HomeNavbar() {
                   <div ref={mobileNotificationRef}>
                     <NotificationPopover
                       notifications={notifications}
+                      onClose={() => setIsNotificationOpen(false)}
                       className="static mt-1 w-full max-w-none shadow-none sm:shadow-[0_18px_40px_rgba(22,22,22,0.14)]"
                       onNotificationClick={(notification) =>
                         openNotification(notification, {

@@ -19,3 +19,10 @@ test("maps address and scheduling issues to checkout fields without conflating l
   assert.deepEqual(getCheckoutValidationFieldErrors(error), { deliveryPostalCode: "Outside delivery area", date: "Closed date" });
   assert.equal(createCheckoutValidationError(null, "Please retry").message, "Please retry");
 });
+test("minimum notice error retains the backend message and metadata", () => {
+  const issue = { code: "MINIMUM_NOTICE_NOT_MET", message: "Order requires at least 36 hours of advance notice.", meta: { notice_hours_required: 36, notice_hours_provided: 20 } };
+  const error = createCheckoutValidationError({ isValid: false, errors: [issue] }, "Failed");
+  assert.equal(error.message, issue.message);
+  assert.equal(error.code, issue.code);
+  assert.deepEqual(error.issues[0].meta, issue.meta);
+});
