@@ -248,7 +248,7 @@ export function mapProductNode(node) {
     vendor: vendor?.name || "",
     vendorData: vendor,
     image: node?.coverImage?.fileUrl || vendor?.image || "",
-    rating: formatRating(node?.averageRating || node?.vendor?.rating),
+    rating: formatRating(node?.averageRating),
     deliveryFee:
       formatDeliveryFee(node?.deliveryFee) || vendor?.deliveryFee || "",
     discount: node?.badge || null,

@@ -11,7 +11,7 @@ export async function hydrateRatingsForItems(items) {
     if (!item) continue;
     
     if (item.vendorSlug) {
-      const vRating = Number(item.rating || 0);
+      const vRating = Number(item.vendorData?.rating || 0);
       const vReviewCount = Number(item.vendorData?.reviewCount ?? 0);
       if (vRating <= 0 && vReviewCount > 0) {
         slugsToHydrate.add(item.vendorSlug);
@@ -56,7 +56,6 @@ export async function hydrateRatingsForItems(items) {
     if (item.vendorSlug && cache[item.vendorSlug]) {
       return {
         ...item,
-        rating: cache[item.vendorSlug],
         vendorData: item.vendorData ? {
           ...item.vendorData,
           rating: cache[item.vendorSlug],

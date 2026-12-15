@@ -15,6 +15,9 @@ import {
   MODIFY_ORDER_PLACEHOLDERS,
 } from "../constants/modifyOrderForm";
 import { fetchVendorProfileBySlug } from "../../vendor/api/vendorService";
+import { fetchAvailableDeliverySlots } from "../../checkOut/api";
+import { useBookingCalendar } from "../../vendor/hooks/useBookingCalendar";
+import { getTodayDateValue } from "../utils/orderFlowValidation";
 import {
   getConfiguredDeliverySlotsForDate,
   isVendorAvailableForPostalCode,
@@ -45,14 +48,6 @@ function formatSlotList(slots = []) {
     .map((slot) => `${slot?.start ?? ""}-${slot?.end ?? ""}`.replace("-", " - "))
     .filter(Boolean)
     .join(", ");
-}
-
-function getTodayDateValue() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }
 
 function formatDateValue(date) {
@@ -188,6 +183,9 @@ export default function ModifyOrderModal({
   const [vendorProfile, setVendorProfile] = useState(null);
   const [isVendorAvailabilityLoading, setIsVendorAvailabilityLoading] = useState(false);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [liveSlots, setLiveSlots] = useState([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotsError, setSlotsError] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const selectedDate = initialValue?.date
       ? new Date(`${initialValue.date}T00:00:00`)
@@ -244,10 +242,24 @@ export default function ModifyOrderModal({
     () => normalizeTime24h(formState.time),
     [formState.time],
   );
+  const minimumGuests = useMemo(() => Math.max(1, ...(pricingContext?.items || []).filter((item) => item.addOnType !== "INDEPENDENT").map((item) => Number(item.product?.minimumGuests) || 1)), [pricingContext]);
+  const unchangedSchedule = formState.date === initialValue?.date && normalizedTime === normalizeTime24h(initialValue?.time);
+  const bookingDates = useBookingCalendar([vendorProfile], calendarMonth, isCalendarOpen);
+  useEffect(() => {
+    let active = true;
+    const vendorId = pricingContext?.vendor?.id;
+    if (!vendorId || !formState.date) { setLiveSlots([]); setSlotsLoading(false); return () => { active = false; }; }
+    setSlotsLoading(true); setSlotsError(false); setLiveSlots([]);
+    fetchAvailableDeliverySlots({ vendorId, date: formState.date }).then((slots) => {
+      if (active) setLiveSlots(slots.map((slot) => ({ ...slot, start: normalizeTime24h(slot.start), end: normalizeTime24h(slot.end) })));
+    }).catch(() => { if (active) setSlotsError(true); }).finally(() => { if (active) setSlotsLoading(false); });
+    return () => { active = false; };
+  }, [pricingContext?.vendor?.id, formState.date]);
   const deliverySlots = useMemo(
-    () => getConfiguredDeliverySlotsForDate(vendorProfile, formState.date),
-    [formState.date, vendorProfile],
+    () => liveSlots.filter((slot) => !slot.isFullyBooked && slot.remainingCapacity > 0),
+    [liveSlots],
   );
+  const scheduleAvailable = unchangedSchedule || (!slotsLoading && !slotsError && deliverySlots.some((slot) => normalizedTime >= slot.start && normalizedTime <= slot.end));
   const selectedDeliverySlot = useMemo(
     () =>
       deliverySlots.find(
@@ -271,11 +283,12 @@ export default function ModifyOrderModal({
           isCurrentMonth &&
           value >= getTodayDateValue() &&
           Boolean(vendorProfile) &&
-          getConfiguredDeliverySlotsForDate(vendorProfile, value).length > 0;
+          (value === initialValue?.date || bookingDates[value] !== false) &&
+          (value === initialValue?.date || getConfiguredDeliverySlotsForDate(vendorProfile, value).length > 0);
 
         return { date, value, isAvailable };
       }),
-    [calendarMonth, vendorProfile],
+    [calendarMonth, vendorProfile, bookingDates, initialValue?.date],
   );
   const availabilityState = useMemo(() => {
     if (!vendorProfile) {
@@ -378,7 +391,7 @@ export default function ModifyOrderModal({
     setEstimateLoading(true);
     const timer=setTimeout(()=>{
       fetchModificationPreview(graphqlRequest,{orderId:initialValue.orderId,input:estimateInput})
-        .then(data=>{if(active){if(data?.orderModificationPreview?.proposedTotal==null)throw new Error("Estimate unavailable");setLiveEstimate({...data.orderModificationPreview,_inputSignature:JSON.stringify(estimateInput)});}})
+        .then(data=>{if(active){const preview=data?.orderModificationPreview;if(!preview || (preview.proposedTotal==null && preview.isEligible!==false))throw new Error("Estimate unavailable");setLiveEstimate({...preview,_inputSignature:JSON.stringify(estimateInput)});}})
         .catch(()=>{if(active)setEstimateError(true);})
         .finally(()=>{if(active)setEstimateLoading(false);});
     },250);
@@ -398,7 +411,7 @@ export default function ModifyOrderModal({
   };
 
   const handleDeliveryDateSelect = (date) => {
-    if (vendorProfile && getConfiguredDeliverySlotsForDate(vendorProfile, date).length === 0) {
+    if (date !== initialValue?.date && (bookingDates[date] === false || (vendorProfile && getConfiguredDeliverySlotsForDate(vendorProfile, date).length === 0))) {
       return;
     }
 
@@ -408,6 +421,11 @@ export default function ModifyOrderModal({
   };
 
   const handleSubmit = () => {
+    if (!Number.isInteger(Number(formState.personCount)) || Number(formState.personCount) < minimumGuests) {
+      setValidationError(t("modifyOrder.minimumGuests", { count: minimumGuests, defaultValue: `Minimum ${minimumGuests} guests required.` }));
+      return;
+    }
+    if (!scheduleAvailable) { setValidationError(t("checkout.slotUnavailableMessage")); return; }
     const nextValidationError = validateModifyForm(formState, t, vendorProfile);
 
     if (nextValidationError) {
@@ -560,15 +578,15 @@ export default function ModifyOrderModal({
                 <div className="h-10 rounded-[10px] border border-[#dad1c8] bg-[#faf7f4] px-3 py-2.5 text-sm text-[#9b8f84]">
                   {t("modifyEnhance.chooseDateFirst")}
                 </div>
-              ) : isLoading || isVendorAvailabilityLoading || !vendorProfile ? (
+              ) : isLoading || isVendorAvailabilityLoading || slotsLoading || !vendorProfile ? (
                 <div className="rounded-[10px] border border-[#dad1c8] bg-[#faf7f4] px-3 py-2 text-sm text-[#8b8177]">
-                  {isLoading || isVendorAvailabilityLoading
+                  {isLoading || isVendorAvailabilityLoading || slotsLoading
                     ? t("modifyOrder.loading")
                     : t("modifyOrder.loadFailed")}
                 </div>
-              ) : deliverySlots.length === 0 ? (
+              ) : slotsError || deliverySlots.length === 0 ? (
                 <div className="rounded-[10px] border border-[#f1c8bb] bg-[#fff5f1] px-3 py-2 text-sm text-[#8a5642]">
-                  {t("modifyEnhance.noTimes")}
+                  {slotsError ? t("menu.availabilityCheckFailed") : unchangedSchedule ? t("modifyEnhance.selected") : t("modifyEnhance.noTimes")}
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -619,15 +637,15 @@ export default function ModifyOrderModal({
                   onClick={() =>
                     updateField(
                       "personCount",
-                      Math.max(1, Number(formState.personCount) - 1),
+                      Math.max(minimumGuests, Number(formState.personCount) - 1),
                     )
                   }
-                  disabled={isLoading || isSaving}
+                  disabled={isLoading || isSaving || Number(formState.personCount) <= minimumGuests}
                   className="h-full w-11 border-r border-[#dad1c8] text-[18px] text-[#322d29] transition hover:bg-[#faf5f0]"
                 >
                   -
                 </button>
-                <input aria-label={t("orderConfirmed.personCount")} type="number" inputMode="numeric" min="1" step="1" value={formState.personCount} disabled={isLoading||isSaving} onChange={event=>updateField("personCount",event.target.value)} className="h-full min-w-0 flex-1 bg-white text-center text-sm font-semibold outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
+                <input aria-label={t("orderConfirmed.personCount")} type="number" inputMode="numeric" min={minimumGuests} step="1" value={formState.personCount} disabled={isLoading||isSaving} onChange={event=>updateField("personCount",event.target.value)} className="h-full min-w-0 flex-1 bg-white text-center text-sm font-semibold outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
                 <button
                   type="button"
                   onClick={() =>
@@ -753,7 +771,7 @@ export default function ModifyOrderModal({
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={isLoading || isSaving || isVendorAvailabilityLoading || estimateLoading || estimateError || !currentEstimate || !estimateMatchesOrder || currentEstimate.isEligible !== true || amounts.proposed == null}
+            disabled={isLoading || isSaving || isVendorAvailabilityLoading || !scheduleAvailable || Number(formState.personCount) < minimumGuests || estimateLoading || estimateError || !currentEstimate || !estimateMatchesOrder || currentEstimate.isEligible !== true || amounts.proposed == null}
             className="cursor-pointer rounded-[10px] bg-[#cf6e38] px-4 py-2.5 text-[14px] font-semibold text-white transition hover:bg-[#bb602d] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
             {isSaving ? t("modifyOrder.sending") : t("modifyOrder.sendRequest")}

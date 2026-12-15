@@ -60,10 +60,10 @@ export function ProductItem({
       <div className="mt-3 flex items-start justify-between gap-4">
         <h3 className="type-h4 min-w-0 flex-1 whitespace-normal break-words leading-snug text-[#191919]">{name}</h3>
 
-        <div className="type-h6 flex shrink-0 items-center gap-1 pt-0.5 text-[#2c2c2c]">
+        {Number(rating) > 0 && <div className="type-h6 flex shrink-0 items-center gap-1 pt-0.5 text-[#2c2c2c]">
           <FiStar className="text-[12px] fill-[#f4b400] text-[#f4b400]" />
           <span>{rating}</span>
-        </div>
+        </div>}
       </div>
 
       {price ? (

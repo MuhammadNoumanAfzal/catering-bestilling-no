@@ -2,7 +2,7 @@ export const MODIFICATION_PRICING_CONTEXT = `query ModificationPricingContext($i
  clientOrder(id:$id) { id status customerType customerPaymentStatus grandTotal currency personCount invoiceRevision canModify modificationCutoff modificationIneligibilityReason
  pricing {subtotal taxAmount deliveryFee addOnsTotal tipAmount grandTotal}
  vendor {id name slug}
- items {id productName quantity personCount addOnType selectedOptions specialInstructions product {id} selectedAddons {name quantity}}
+ items {id productName quantity personCount addOnType selectedOptions specialInstructions product {id minimumGuests} selectedAddons {name quantity}}
  }
 }`;
 export function buildModificationEstimateInput(order, form) {
