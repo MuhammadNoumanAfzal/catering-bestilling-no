@@ -562,23 +562,24 @@ function mapListOrder(node) {
     vendorId: node.vendor?.id || "",
     vendor: node.vendor?.name || "Catering partner",
     eventName: node.eventName || i18n.t("checkout.customerTypes.Corporate", { defaultValue: "Bedriftskunde" }),
-    date: formatDate(draftOverride?.eventDate || node.eventDate),
-    eventDateRaw: draftOverride?.eventDate || node.eventDate || "",
+    date: formatDate(node.eventDate || draftOverride?.eventDate),
+    eventDateRaw: node.eventDate || draftOverride?.eventDate || "",
     createdOnRaw: node.createdOn || "",
     person: formatNumber(getOrderDisplayGuestCount(node, draftOverride?.personCount), 1),
     total: formatAmount(resolvedGrandTotal),
     status: resolveClientDisplayStatus(node, isModified),
     isModified,
+    hasAppliedChange: node.latestModificationRequest?.status === "APPROVED" && Boolean(node.latestModificationRequest?.appliedAt),
     orderedDate: formatDate(node.createdOn),
-    deliveredDate: formatDate(node.dueDate || draftOverride?.eventDate || node.eventDate),
-    location: draftOverride?.deliveryAddressStr || node.deliveryAddressStr || "Not provided",
+    deliveredDate: formatDate(node.eventDate || node.dueDate || draftOverride?.eventDate),
+    location: node.deliveryAddressStr || draftOverride?.deliveryAddressStr || "Not provided",
     invoiceId: node.invoiceNumber || "",
     image: node.vendor?.coverPhotoUrl || node.vendor?.logoUrl || "/home/hero1.webp",
     subtotal: formatAmount(node.pricing?.subtotal ?? node.totalAmount),
     taxAmount: formatAmount(node.pricing?.taxAmount ?? node.taxAmount),
     deliveryFee: formatAmount(node.pricing?.deliveryFee ?? node.deliveryFee),
     orderNotes: node.orderNotes || "",
-    eventTime: draftOverride?.eventTime || node.eventTime || "",
+    eventTime: node.eventTime || draftOverride?.eventTime || "",
     lifecycle: getOrderLifecycle(
       resolveClientDisplayStatus(node, isModified),
       node.eventDate || "",
@@ -679,7 +680,8 @@ export const fetchClientOrders = createAsyncThunk(
 
 export const fetchClientOrderDetail = createAsyncThunk(
   "orders/fetchClientOrderDetail",
-  async (orderId, { rejectWithValue }) => {
+  async (input, { rejectWithValue }) => {
+    const orderId = typeof input === "object" ? input.orderId : input;
     try {
       const [detailResponse, modificationsResponse] = await Promise.all([
         graphqlRequest({
@@ -773,8 +775,8 @@ export const fetchClientOrderDetail = createAsyncThunk(
           vendor: orderNode.vendor?.name || "Catering partner",
           vendorSlug: orderNode.vendor?.slug || "",
           eventName: orderNode.eventName || i18n.t("checkout.customerTypes.Corporate", { defaultValue: "Bedriftskunde" }),
-          date: formatDate(draftOverride?.eventDate || orderNode.eventDate),
-          eventDateRaw: draftOverride?.eventDate || orderNode.eventDate || "",
+          date: formatDate(orderNode.eventDate || draftOverride?.eventDate),
+          eventDateRaw: orderNode.eventDate || draftOverride?.eventDate || "",
           createdOnRaw: orderNode.createdOn || "",
           person: formatNumber(getOrderDisplayGuestCount(orderNode, draftOverride?.personCount), 1),
           currentTotal: resolvedGrandTotal,
@@ -790,15 +792,15 @@ export const fetchClientOrderDetail = createAsyncThunk(
           invoiceRevision:orderNode.invoiceRevision,
           isModified: hasPendingChanges,
           orderedDate: formatDate(orderNode.createdOn),
-          deliveredDate: formatDate(draftOverride?.eventDate || orderNode.eventDate),
-          location: draftOverride?.deliveryAddressStr || orderNode.deliveryAddressStr || "Not provided",
-          deliveryAddress: draftOverride?.deliveryAddress || orderNode.deliveryAddress || "",
-          deliverySuite: draftOverride?.deliverySuite || orderNode.deliverySuite || "",
-          deliveryCity: draftOverride?.deliveryCity || orderNode.deliveryCity || "",
-          deliveryPostalCode: draftOverride?.deliveryPostalCode || orderNode.deliveryPostalCode || "",
+          deliveredDate: formatDate(orderNode.eventDate || draftOverride?.eventDate),
+          location: orderNode.deliveryAddressStr || draftOverride?.deliveryAddressStr || "Not provided",
+          deliveryAddress: orderNode.deliveryAddress || draftOverride?.deliveryAddress || "",
+          deliverySuite: orderNode.deliverySuite || draftOverride?.deliverySuite || "",
+          deliveryCity: orderNode.deliveryCity || draftOverride?.deliveryCity || "",
+          deliveryPostalCode: orderNode.deliveryPostalCode || draftOverride?.deliveryPostalCode || "",
           invoiceId: orderNode.invoiceNumber || "",
           orderNotes: orderNode.orderNotes || "",
-          eventTime: draftOverride?.eventTime || orderNode.eventTime || "",
+          eventTime: orderNode.eventTime || draftOverride?.eventTime || "",
           image: heroImage,
           items,
           modifiedItems: resolvedModifiedItems,
@@ -859,15 +861,18 @@ const ordersSlice = createSlice({
         if (action.meta.aborted || action.meta.arg?.silent) return;
         state.error = action.payload || "Failed to load orders data.";
       })
-      .addCase(fetchClientOrderDetail.pending, (state) => {
+      .addCase(fetchClientOrderDetail.pending, (state, action) => {
+        if (action.meta.arg?.silent) return;
         state.selectedOrderDetailStatus = "loading";
         state.selectedOrderDetailError = null;
       })
       .addCase(fetchClientOrderDetail.fulfilled, (state, action) => {
+        if (action.meta.arg?.silent && String(state.selectedOrderDetail?.rawId) !== String(action.payload.orderId)) return;
         state.selectedOrderDetailStatus = "succeeded";
         state.selectedOrderDetail = action.payload.detail;
       })
       .addCase(fetchClientOrderDetail.rejected, (state, action) => {
+        if (action.meta.arg?.silent || action.meta.aborted) return;
         state.selectedOrderDetailStatus = "failed";
         state.selectedOrderDetailError =
           action.payload || "Failed to load order detail.";

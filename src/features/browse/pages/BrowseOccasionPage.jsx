@@ -20,6 +20,7 @@ export default function BrowseOccasionPage() {
   return (
     <BrowseCatalogView
       error={error}
+      disableLocationFiltering
       isLoading={isLoading}
       isRefreshing={isRefreshing}
       hasNextPage={hasNextPage}

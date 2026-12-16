@@ -1111,6 +1111,7 @@ const no = {
       personCount: "Antall personer må være minst 1.",
     },
     orderDetails: {
+      viewOrderedMenu: "Se bestilt meny",
       closeAria: "Lukk ordredetaljer",
       overview: "Ordreoversikt",
       title: "Ordredetaljer",
@@ -1757,6 +1758,7 @@ const no = {
       },
     },
     orderDetails: {
+      viewOrderedMenu: "Se bestilt meny",
       closeAria: "Lukk ordredetaljer",
       overview: "Ordreoversikt",
       title: "Ordredetaljer",

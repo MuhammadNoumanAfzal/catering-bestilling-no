@@ -1,4 +1,3 @@
-import { fetchCategoryUnion } from "../../browse/utils/categoryUnion.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -6,7 +5,7 @@ import { showNoVendorsAlert } from "../../../utils/alerts";
 import { readSavedSettings } from "../../../utils/customerProfileStorage";
 import { useBrowseFilters } from "../../../app/context/BrowseFiltersContext";
 import { useAuth } from "../../auth";
-import { normalizeCategorySelection, parseCategoryParamValue, getCategoryParamValue } from "../../browse/utils/categoryFilters";
+import { normalizeCategorySelection, parseCategorySearchParams, getCategoryParamValue } from "../../browse/utils/categoryFilters";
 import { foodTypeCategories as fallbackFoodTypeCategories, getBrowseFallbackIcon } from "../../browse/data/browseData";
 import {
   browseProductsByFoodType,
@@ -108,11 +107,14 @@ export default function HomePage() {
   const [draftDeliveryAddress, setDraftDeliveryAddress] = useState(deliveryAddress);
   const [appliedSearchFilters, setAppliedSearchFilters] = useState({});
   const [categoryParams, setCategoryParams] = useSearchParams();
-  const selectedCategory = parseCategoryParamValue(categoryParams.get('category'));
+  const selectedCategory = parseCategorySearchParams(categoryParams);
+  const [browseMode, setBrowseMode] = useState("food-type");
+  const [occasionCategories, setOccasionCategories] = useState([]);
   function setSelectedCategory(value) {
     const next = new URLSearchParams(categoryParams);
     const category = getCategoryParamValue(value);
     if (category) next.set('category',category); else next.delete('category');
+    next.delete('foodTypes'); next.delete('occasions');
     setCategoryParams(next,{replace:true,state:{__restoreScrollY:window.scrollY}});
   }
   const [foodTypeCategories, setFoodTypeCategories] = useState([]);
@@ -263,7 +265,7 @@ export default function HomePage() {
 
     loadFoodTypes();
     fetchBrowseFilterOptions().then(options => {
-      if (isMounted) setDietaryOptions(options.dietaryOptions || []);
+      if (isMounted) { setDietaryOptions(options.dietaryOptions || []); setOccasionCategories((options.occasions || []).map(item => ({ ...item, value: item.slug, icon: item.iconUrl || getBrowseFallbackIcon(item.slug || item.name) }))); }
     }).catch(() => {});
 
     return () => {
@@ -283,13 +285,13 @@ export default function HomePage() {
       }
 
       try {
-        const result = await fetchCategoryUnion(browseProductsByFoodType, {
-          foodTypeSlug: activeCategorySlug,
+        const result = await browseProductsByFoodType({
+          categorySlugs: activeCategorySlug.split(",").filter(Boolean),
           postCode: appliedSearchFilters.postCode,
           areaName: appliedSearchFilters.areaName,
           search: undefined,
           first: 24,
-        }, activeCategorySlug.split(","), "foodTypeSlug");
+        });
         if (isMounted) {
           setCategoryBrowseProducts(result.items || []);
         }
@@ -318,19 +320,19 @@ export default function HomePage() {
     }
 
     const values = Array.isArray(normalizedCategoryFilter) ? normalizedCategoryFilter : [normalizedCategoryFilter];
-    return values.map(value => foodTypeCategories.find(item => item.value === value || item.slug === value)?.name || buildActiveCategoryLabel(value)).join(", ");
-  }, [foodTypeCategories, normalizedCategoryFilter]);
+    return values.map(value => [...foodTypeCategories, ...occasionCategories].find(item => item.value === value || item.slug === value)?.name || buildActiveCategoryLabel(value)).join(", ");
+  }, [foodTypeCategories, occasionCategories, normalizedCategoryFilter]);
 
   const previewCategories = useMemo(() => {
 return [
-      ...foodTypeCategories.slice(0, 8),
+      ...(browseMode === "occasion" ? occasionCategories : foodTypeCategories).slice(0, 8),
       { name: t("home.more"), value: "__more__" },
     ];
-  }, [foodTypeCategories, t]);
+  }, [foodTypeCategories, occasionCategories, browseMode, t]);
 
   const previewMoreOptions = useMemo(
-    () => (foodTypeCategories.length > 8 ? foodTypeCategories.slice(8) : []),
-    [foodTypeCategories],
+    () => (browseMode === "occasion" ? occasionCategories : foodTypeCategories).slice(8),
+    [foodTypeCategories, occasionCategories, browseMode],
   );
 
   const scrollToResults = useCallback((behavior = "smooth") => {
@@ -369,11 +371,10 @@ return [
     setDeliveryAddress(draftDeliveryAddress.trim());
     setLocationValue(nextPostalCode || nextAreaName);
     setAppliedSearchFilters(nextSearchFilters);
-    setPendingSearchScroll(true);
-
-    requestAnimationFrame(() => {
-      scrollToResults("smooth");
-    });
+    const nextParams = new URLSearchParams(categoryParams);
+    if (nextAreaName) nextParams.set("area", nextAreaName); else nextParams.delete("area");
+    if (nextPostalCode) nextParams.set("postCode", nextPostalCode); else nextParams.delete("postCode");
+    navigate(`/browse/food-type?${nextParams.toString()}`);
   };
 
   const sharedFilters = useMemo(
@@ -519,8 +520,11 @@ return [
         hasValidPostalCode={hasValidPostalCode}
         onSearch={handleHomeSearch}
         searchValidationMessage={searchValidationMessage}
+        selectedCategoryLabel={activeCategoryLabel}
       />
       <FoodBrowsePreviewSection
+        browseMode={browseMode}
+        onBrowseModeChange={setBrowseMode}
         categories={previewCategories}
         dietaryOptions={dietaryOptions}
         moreOptions={previewMoreOptions}
@@ -529,8 +533,8 @@ return [
         previewItems={previewMenuItems}
         totalItems={filteredMenuItems.length}
         activeCategoryLabel={activeCategoryLabel}
-        onSeeAllClick={() => navigate(`/browse/food-type${menuQuery}`)}
-        showPreviewMenu={false}
+        onSeeAllClick={() => navigate(`/browse/food-type?${categoryParams.toString()}`)}
+        showPreviewMenu
       />
       <div ref={vendorResultsRef}>
         {status === 'loading' && !filteredSearchedVendors.length && !filteredPopularVendors.length && !filteredFeaturedVendors.length && !filteredPopularProducts.length && <div role="status" className="mx-auto max-w-7xl px-4 py-8 sm:px-8 lg:px-20"><p className="mb-4 text-sm text-[#78695b]">{t('browse.updatingResults')}</p><div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{[0,1,2].map(item=><div key={item} aria-hidden="true" className="h-48 animate-pulse rounded-2xl bg-[#f5f0eb]" />)}</div></div>}
@@ -611,7 +615,7 @@ return [
                     )
             }
             products={filteredPopularProducts}
-            onSeeAllClick={() => navigate(`/products/popular${menuQuery}`)}
+            onSeeAllClick={() => navigate(`/browse/food-type?${categoryParams.toString()}`)}
           />
         ) : null}
       </div>

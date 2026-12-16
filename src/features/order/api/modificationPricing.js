@@ -5,6 +5,12 @@ export const MODIFICATION_PRICING_CONTEXT = `query ModificationPricingContext($i
  items {id productName quantity personCount addOnType selectedOptions specialInstructions product {id minimumGuests} selectedAddons {name quantity}}
  }
 }`;
+export function minimumModificationGuests(items) {
+ const orderItems = Array.isArray(items) ? items : [];
+ const sharedItems = orderItems.filter(item => item.addOnType !== 'INDEPENDENT');
+ const relevantItems = sharedItems.length ? sharedItems : orderItems;
+ return Math.max(1, ...relevantItems.map(item => Number(item.product?.minimumGuests) || 1));
+}
 export function buildModificationEstimateInput(order, form) {
  if (!order?.vendor?.id || !Array.isArray(order.items) || !order.items.length) return null;
  const personCount=Number(form.personCount);

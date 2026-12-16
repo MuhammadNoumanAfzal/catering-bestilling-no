@@ -43,9 +43,9 @@ export default function CommonNavbarFilters({
   const { t } = useTranslation();
 
   return (
-    <div className="flex min-w-0 items-center gap-3 xl:gap-6">
-      <div className="relative min-w-0">
-        <div className="flex h-8 min-w-0 items-center overflow-hidden rounded-full border border-[#d9d1c7] bg-white px-2">
+    <div className="flex min-w-0 items-center gap-2 xl:gap-4">
+      <div className="relative min-w-0 flex-1">
+        <div className="flex min-h-10 min-w-0 items-center rounded-full border border-[#d9d1c7] bg-white px-2">
           <label className="flex h-full items-center gap-1.5 text-[16px] font-semibold leading-none text-black">
             <FiMapPin
               className={`text-[14px] ${
@@ -63,7 +63,7 @@ export default function CommonNavbarFilters({
                 }
               }}
               placeholder={t("nav.enterLocation")}
-              className="w-[112px] bg-transparent text-[16px] font-semibold leading-none text-black outline-none placeholder:font-semibold placeholder:text-black placeholder:opacity-100 xl:w-[150px]"
+              className="w-[120px] bg-transparent text-[14px] font-semibold leading-normal text-black outline-none placeholder:font-semibold placeholder:text-black placeholder:opacity-100 xl:w-[150px]"
             />
           </label>
 
@@ -83,7 +83,7 @@ export default function CommonNavbarFilters({
           <button
             type="button"
             onClick={() => toggleDropdown("delivery")}
-            className={`flex h-full min-w-[150px] cursor-pointer items-center justify-between gap-2 px-2.5 text-[16px] font-semibold leading-none transition xl:min-w-[185px] xl:gap-3 xl:px-3 ${
+            className={`flex min-h-10 min-w-[155px] cursor-pointer items-center justify-between gap-2 px-2.5 text-[14px] font-semibold leading-normal transition xl:min-w-[190px] xl:gap-3 xl:px-3 ${
               openDropdown === "delivery" || hasDeliverySelection
                 ? "text-[#CF3A00]"
                 : "text-black"
@@ -97,7 +97,7 @@ export default function CommonNavbarFilters({
                     : "text-[#8f8f8f]"
                 }`}
               />
-              <span className="truncate whitespace-nowrap text-[16px] font-semibold leading-none">
+              <span className="whitespace-nowrap text-[14px] font-semibold leading-normal">
                 {deliveryLabel}
               </span>
             </span>
@@ -129,13 +129,13 @@ export default function CommonNavbarFilters({
           <button
             type="button"
             onClick={() => toggleDropdown("event")}
-            className={`flex h-full min-w-[138px] cursor-pointer items-center justify-between gap-2 px-2.5 text-[16px] font-semibold leading-none transition xl:min-w-[165px] xl:gap-3 xl:px-3 ${
+            className={`flex min-h-10 min-w-[160px] cursor-pointer items-center justify-between gap-2 px-2.5 text-[14px] font-semibold leading-normal transition xl:min-w-[190px] xl:gap-3 xl:px-3 ${
               openDropdown === "event" || hasEventSelection
                 ? "text-[#CF3A00]"
                 : "text-black"
             }`}
           >
-            <span className="truncate whitespace-nowrap text-[16px] font-semibold leading-none">
+            <span className="max-w-[220px] truncate whitespace-nowrap text-[14px] font-semibold leading-normal" title={eventLabel}>
               {eventLabel}
             </span>
             <FiChevronDown
@@ -189,7 +189,7 @@ export default function CommonNavbarFilters({
         ) : null}
       </div>
 
-      <div className="flex h-8 w-full max-w-[180px] items-center rounded-full border border-[#ddd6cd] bg-white pl-3 pr-1 xl:max-w-[220px]">
+      <div className="flex h-10 w-[190px] shrink-0 items-center rounded-full border border-[#ddd6cd] bg-white pl-3 pr-1 xl:w-[230px]">
         <input
           type="text"
           value={searchValue}
@@ -201,7 +201,7 @@ export default function CommonNavbarFilters({
             }
           }}
           placeholder={t("nav.searchRestaurants")}
-          className="w-full bg-transparent text-[16px] font-semibold leading-none text-black outline-none placeholder:font-semibold placeholder:text-black placeholder:opacity-100"
+          className="min-w-0 w-full bg-transparent text-[14px] font-semibold leading-normal text-black outline-none placeholder:font-semibold placeholder:text-black placeholder:opacity-100"
         />
 
         {searchValue ? (

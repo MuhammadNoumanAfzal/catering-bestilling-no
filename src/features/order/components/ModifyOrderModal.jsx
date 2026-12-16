@@ -1,8 +1,9 @@
 import {dateTime} from '../../offers/offerFormat.js';
 import {FiX,FiCreditCard} from "react-icons/fi";
 import {graphqlRequest} from "../../../lib/api/graphqlClient";
+import {showAuthErrorAlert} from "../../../utils/alerts";
 
-import {MODIFICATION_PRICING_CONTEXT,fetchModificationPreview,buildOrderModificationPreviewInput,orderModificationAmounts,previewMatchesOrder,guestCountUnchangedTotalWarning} from "../api/modificationPricing.js";
+import {MODIFICATION_PRICING_CONTEXT,fetchModificationPreview,buildOrderModificationPreviewInput,orderModificationAmounts,previewMatchesOrder,guestCountUnchangedTotalWarning,minimumModificationGuests} from "../api/modificationPricing.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeModifyOrderTime } from "../utils/modifyOrderTime.js";
@@ -169,9 +170,11 @@ export default function ModifyOrderModal({
   isSaving = false,
   onCancel,
   onSave,
+  page = false,
 }) {
   const { t, i18n } = useTranslation();
   const submissionAttempt=useRef(null);
+  const lastPreviewAlert = useRef("");
   const [formState, setFormState] = useState(() =>
     createInitialModifyOrderFormState(initialValue),
   );
@@ -242,7 +245,9 @@ export default function ModifyOrderModal({
     () => normalizeTime24h(formState.time),
     [formState.time],
   );
-  const minimumGuests = useMemo(() => Math.max(1, ...(pricingContext?.items || []).filter((item) => item.addOnType !== "INDEPENDENT").map((item) => Number(item.product?.minimumGuests) || 1)), [pricingContext]);
+  const minimumGuests = useMemo(() => minimumModificationGuests(pricingContext?.items), [pricingContext]);
+  const guestCountInvalid = !Number.isInteger(Number(formState.personCount)) || Number(formState.personCount) < minimumGuests;
+  const minimumGuestMessage = /^(no|nb|nn)/i.test(i18n.language) ? `Minimum antall gjester for denne menyen er ${minimumGuests}.` : `The minimum number of guests for this menu is ${minimumGuests}.`;
   const unchangedSchedule = formState.date === initialValue?.date && normalizedTime === normalizeTime24h(initialValue?.time);
   const bookingDates = useBookingCalendar([vendorProfile], calendarMonth, isCalendarOpen);
   useEffect(() => {
@@ -259,11 +264,11 @@ export default function ModifyOrderModal({
     () => liveSlots.filter((slot) => !slot.isFullyBooked && slot.remainingCapacity > 0),
     [liveSlots],
   );
-  const scheduleAvailable = unchangedSchedule || (!slotsLoading && !slotsError && deliverySlots.some((slot) => normalizedTime >= slot.start && normalizedTime <= slot.end));
+  const scheduleAvailable = unchangedSchedule || (!slotsLoading && !slotsError && deliverySlots.some((slot) => normalizedTime >= slot.start && normalizedTime < slot.end));
   const selectedDeliverySlot = useMemo(
     () =>
       deliverySlots.find(
-        (slot) => normalizedTime >= slot.start && normalizedTime <= slot.end,
+        (slot) => normalizedTime >= slot.start && normalizedTime < slot.end,
       ) || null,
     [deliverySlots, normalizedTime],
   );
@@ -283,7 +288,7 @@ export default function ModifyOrderModal({
           isCurrentMonth &&
           value >= getTodayDateValue() &&
           Boolean(vendorProfile) &&
-          (value === initialValue?.date || bookingDates[value] !== false) &&
+          (value === initialValue?.date || bookingDates[value] === true) &&
           (value === initialValue?.date || getConfiguredDeliverySlotsForDate(vendorProfile, value).length > 0);
 
         return { date, value, isAvailable };
@@ -398,6 +403,18 @@ export default function ModifyOrderModal({
     return()=>{active=false;clearTimeout(timer);};
   },[estimateInput,initialValue?.orderId]);
   const currentEstimate = liveEstimate?._inputSignature === JSON.stringify(estimateInput) ? liveEstimate : null;
+  useEffect(() => {
+    if (isSaving || pricingContext?.canModify === false) return;
+    if (currentEstimate?.isEligible === true) {
+      lastPreviewAlert.current = "";
+      return;
+    }
+    const reason = currentEstimate?.isEligible === false ? currentEstimate.eligibilityReason : "";
+    if (reason && reason !== lastPreviewAlert.current) {
+      lastPreviewAlert.current = reason;
+      void showAuthErrorAlert(reason, /^(no|nb|nn)/i.test(i18n.language) ? "Endringen kan ikke sendes" : "Change cannot be submitted");
+    }
+  }, [currentEstimate, i18n.language, isSaving, pricingContext?.canModify]);
   const estimateMatchesOrder = previewMatchesOrder(currentEstimate, pricingContext);
   const amounts = orderModificationAmounts(estimateMatchesOrder ? currentEstimate : null, pricingContext?.grandTotal ?? initialValue?.currentTotal);
   const unchangedGuestTotal = currentEstimate?.guestCountAffectsPrice == null && guestCountUnchangedTotalWarning(pricingContext,estimateInput,amounts);
@@ -411,7 +428,7 @@ export default function ModifyOrderModal({
   };
 
   const handleDeliveryDateSelect = (date) => {
-    if (date !== initialValue?.date && (bookingDates[date] === false || (vendorProfile && getConfiguredDeliverySlotsForDate(vendorProfile, date).length === 0))) {
+    if (date !== initialValue?.date && (bookingDates[date] !== true || (vendorProfile && getConfiguredDeliverySlotsForDate(vendorProfile, date).length === 0))) {
       return;
     }
 
@@ -461,13 +478,13 @@ export default function ModifyOrderModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#1a1410]/50 px-3 py-3 backdrop-blur-[2px] sm:px-4 sm:py-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="modify-order-title" className="flex max-h-[calc(100dvh-24px)] w-full max-w-[760px] flex-col overflow-hidden rounded-[18px] border border-[#e7d9ce] bg-white shadow-[0_24px_80px_rgba(20,15,10,0.22)] [&_button:enabled]:cursor-pointer [&_button:disabled]:cursor-not-allowed [&_input]:text-[13px] [&_textarea]:text-[13px] [&_.type-subpara]:mb-1 [&_.type-subpara]:text-[12px]">
+    <div className={page ? "mx-auto w-full max-w-5xl" : "fixed inset-0 z-[80] flex items-center justify-center bg-[#1a1410]/50 px-3 py-3 backdrop-blur-[2px] sm:px-4 sm:py-4"}>
+      <div role={page ? undefined : "dialog"} aria-modal={page ? undefined : "true"} aria-labelledby="modify-order-title" className={`${page ? "w-full" : "flex max-h-[calc(100dvh-24px)] w-full max-w-[760px] flex-col"} overflow-hidden rounded-[18px] border border-[#e7d9ce] bg-white shadow-[0_12px_40px_rgba(20,15,10,0.10)] [&_button:enabled]:cursor-pointer [&_button:disabled]:cursor-not-allowed [&_input]:text-[13px] [&_textarea]:text-[13px] [&_.type-subpara]:mb-1 [&_.type-subpara]:text-[12px]`}>
         <header className="flex items-start justify-between gap-4 border-b border-[#ece5dd] bg-white px-5 py-4">
           <div><h2 id="modify-order-title" className="text-[19px] font-semibold tracking-tight text-[#30251d]">{t("modifyEnhance.title")}</h2><p className="mt-1 text-xs text-[#9c8773]">{t("modifyEnhance.subtitle")}</p></div>
-          <button type="button" disabled={isSaving} onClick={onCancel} aria-label={t("alerts.cancel")} className="rounded-lg p-2 text-[#9b8776] hover:bg-[#f7f3ee]"><FiX size={18}/></button>
+          <button type="button" disabled={isSaving} onClick={onCancel} aria-label={t("alerts.cancel")} className="rounded-lg p-2 text-[#9b8776] hover:bg-[#f7f3ee]">{page ? t("alerts.cancel") : <FiX size={18}/>}</button>
         </header>
-        <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className={page ? "space-y-4 px-4 py-4 sm:px-6" : "min-h-0 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"}>
           {pricingContext?.modificationCutoff && <p className="text-[13px]!">{t('modifyEnhance.cutoff',{defaultValue:i18n.language.startsWith('no')?'Frist for endringer':'Modification deadline'})}: {dateTime(pricingContext.modificationCutoff,(en,no)=>/^(no|nb|nn)/i.test(i18n.language)?no:en)}</p>}
           {pricingContext?.canModify===false && <p role="alert" className="text-[14px]! text-red-800">{pricingContext.modificationIneligibilityReason || t('modifyOrder.noLongerModifiable')}</p>}
           {currentEstimate?.requiresCustomerReauthorization===true && <p role="status" className="text-[14px]! text-amber-900">{t('modifyEnhance.reauthorization',{defaultValue:/^(no|nb|nn)/i.test(i18n.language)?'Endringen kan kreve ny betalingsgodkjenning.':'This change may require new payment authorization.'})}</p>}
@@ -499,8 +516,8 @@ export default function ModifyOrderModal({
             </div>
           ) : null}
 
-          <section className="rounded-[14px] border border-[#eee4da] bg-white p-3">
-            <div className="mb-2 flex items-center justify-between gap-3">
+          <section className="rounded-2xl border border-[#eee4da] bg-white p-4 sm:p-6">
+            <div className="mb-5 flex items-center justify-between gap-3">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#a48673]">
                   {t("modifyEnhance.schedule")}
@@ -512,7 +529,7 @@ export default function ModifyOrderModal({
                 </span>
               ) : null}
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-5 lg:grid-cols-[minmax(190px,0.8fr)_minmax(0,1.7fr)] lg:gap-7">
             <label className="block">
               <span className="type-subpara mb-2 block text-[#2d2d2d]">
                 {t("orderConfirmed.date")}
@@ -522,7 +539,7 @@ export default function ModifyOrderModal({
                   type="button"
                   disabled={isLoading || isSaving || isVendorAvailabilityLoading || !vendorProfile}
                   onClick={() => setIsCalendarOpen((current) => !current)}
-                  className="flex h-10 w-full items-center justify-between rounded-[10px] border border-[#dad1c8] bg-white px-3 text-left text-sm text-[#26211d] outline-none transition hover:border-[#cf6e38] disabled:cursor-not-allowed disabled:bg-[#faf7f4] disabled:text-[#a2978c]"
+                  className="flex min-h-12 w-full items-center justify-between rounded-xl border border-[#dad1c8] bg-white px-4 text-left text-sm font-medium text-[#26211d] outline-none transition hover:border-[#cf6e38] disabled:cursor-not-allowed disabled:bg-[#faf7f4] disabled:text-[#a2978c]"
                 >
                   <span>{formattedDate || t("modifyEnhance.chooseDate")}</span>
                   <span className="text-[#cf6e38]">&#128197;</span>
@@ -589,7 +606,18 @@ export default function ModifyOrderModal({
                   {slotsError ? t("menu.availabilityCheckFailed") : unchangedSchedule ? t("modifyEnhance.selected") : t("modifyEnhance.noTimes")}
                 </div>
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-4">
+                  <fieldset>
+                    <legend className="mb-2 text-xs font-semibold text-[#786a5d]">{t("modifyEnhance.window")}</legend>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                      {liveSlots.map(slot => {
+                        const unavailable = slot.isFullyBooked || Number(slot.remainingCapacity) <= 0;
+                        const selected = selectedDeliverySlot?.start === slot.start && selectedDeliverySlot?.end === slot.end;
+                        return <button key={slot.start+slot.end} type="button" aria-pressed={selected} disabled={isLoading || isSaving || unavailable} onClick={() => updateField("time", slot.start)} className={`min-h-14 rounded-xl border px-4 py-3 text-left text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#cf6e38] ${selected ? "border-[#cf6e38] bg-[#fff1e8] text-[#a8431c]" : unavailable ? "cursor-not-allowed border-[#eee9e4] bg-[#faf9f7] text-[#a99d93]" : "border-[#e3d8cc] bg-white text-[#3a2d25] hover:border-[#cf6e38] hover:bg-[#fffaf6]"}`}><span className="block">{slot.label}</span>{unavailable && <span className="mt-1 block text-xs font-normal">{t("modifyEnhance.noTimes")}</span>}</button>;
+                      })}
+                    </div>
+                  </fieldset>
+                  <div><p className="mb-2 text-xs font-semibold text-[#786a5d]">{t("menu.time")}</p>
                   <PreferredTimePicker
                     value={normalizedTime}
                     onChange={(value) => updateField("time", value)}
@@ -598,11 +626,10 @@ export default function ModifyOrderModal({
                     maxTimeValue={editableDeliverySlot?.end || ""}
                     placeholder="HH:MM"
                   />
-                  <select aria-label={t("modifyEnhance.window")} disabled={isLoading||isSaving} value={selectedDeliverySlot?.start || ""} onChange={event=>updateField("time",event.target.value)} className="h-9 w-full rounded-lg border border-[#e3d8cc] bg-[#fcfaf7] px-2 text-xs text-[#8a725c]">
-                    <option value="">{t("modifyEnhance.window")}</option>{deliverySlots.map(slot=><option key={slot.start+slot.end} value={slot.start}>{slot.label}</option>)}
-                  </select>
+                  </div>
                 </div>
               )}
+              {!unchangedSchedule && normalizedTime && !slotsLoading && !slotsError && !scheduleAvailable && <p role="alert" className="mt-2 text-sm text-red-700">{currentEstimate?.eligibilityReason || t("checkout.slotUnavailableMessage")}</p>}
             </div>
             </div>
           </section>
@@ -640,23 +667,24 @@ export default function ModifyOrderModal({
                       Math.max(minimumGuests, Number(formState.personCount) - 1),
                     )
                   }
-                  disabled={isLoading || isSaving || Number(formState.personCount) <= minimumGuests}
+                  disabled={isLoading || isSaving || !pricingContext || Number(formState.personCount) <= minimumGuests}
                   className="h-full w-11 border-r border-[#dad1c8] text-[18px] text-[#322d29] transition hover:bg-[#faf5f0]"
                 >
                   -
                 </button>
-                <input aria-label={t("orderConfirmed.personCount")} type="number" inputMode="numeric" min={minimumGuests} step="1" value={formState.personCount} disabled={isLoading||isSaving} onChange={event=>updateField("personCount",event.target.value)} className="h-full min-w-0 flex-1 bg-white text-center text-sm font-semibold outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
+                <input aria-label={t("orderConfirmed.personCount")} aria-invalid={guestCountInvalid} aria-describedby="minimum-guests-help" type="number" inputMode="numeric" min={minimumGuests} step="1" value={formState.personCount} disabled={isLoading||isSaving||!pricingContext} onChange={event=>updateField("personCount",event.target.value)} onBlur={() => { if (guestCountInvalid) { if (!lastPreviewAlert.current) void showAuthErrorAlert(minimumGuestMessage); updateField("personCount", minimumGuests); } }} className="h-full min-w-0 flex-1 bg-white text-center text-sm font-semibold outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
                 <button
                   type="button"
                   onClick={() =>
                     updateField("personCount", Number(formState.personCount) + 1)
                   }
-                  disabled={isLoading || isSaving}
+                  disabled={isLoading || isSaving || !pricingContext}
                   className="h-full w-11 border-l border-[#dad1c8] text-[18px] text-[#322d29] transition hover:bg-[#faf5f0]"
                 >
                   +
                 </button>
               </div>
+              {pricingContext && <p id="minimum-guests-help" role={guestCountInvalid ? "alert" : undefined} className={`mt-2 text-sm ${guestCountInvalid ? "text-red-700" : "text-[#786a5d]"}`}>{minimumGuestMessage}</p>}
             </label>
 
             <label className="block min-w-0">
@@ -771,7 +799,7 @@ export default function ModifyOrderModal({
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={isLoading || isSaving || isVendorAvailabilityLoading || !scheduleAvailable || Number(formState.personCount) < minimumGuests || estimateLoading || estimateError || !currentEstimate || !estimateMatchesOrder || currentEstimate.isEligible !== true || amounts.proposed == null}
+            disabled={isLoading || isSaving || isVendorAvailabilityLoading || !scheduleAvailable || guestCountInvalid || estimateLoading || estimateError || !currentEstimate || !estimateMatchesOrder || currentEstimate.isEligible !== true || amounts.proposed == null}
             className="cursor-pointer rounded-[10px] bg-[#cf6e38] px-4 py-2.5 text-[14px] font-semibold text-white transition hover:bg-[#bb602d] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
             {isSaving ? t("modifyOrder.sending") : t("modifyOrder.sendRequest")}

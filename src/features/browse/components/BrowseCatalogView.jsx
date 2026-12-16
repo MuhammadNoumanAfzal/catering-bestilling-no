@@ -15,7 +15,7 @@ import {
   formatCategoryLabel,
   getCategoryParamValue,
   matchesCategorySelection,
-  parseCategoryParamValue,
+  parseCategorySearchParams,
 } from "../utils/categoryFilters";
 import {
   matchesDietaryFilter,
@@ -89,7 +89,7 @@ export default function BrowseCatalogView({
     selectedSort,
   } = useBrowseFilters();
   const [searchParams, setSearchParams] = useSearchParams();
-  const selectedCategory = parseCategoryParamValue(searchParams.get("category"));
+  const selectedCategory = parseCategorySearchParams(searchParams);
   const pageValue = Number(searchParams.get('page'));
   const currentPage = Number.isSafeInteger(pageValue) && pageValue > 0 ? pageValue : 1;
   function setCurrentPage(value) {
@@ -110,6 +110,8 @@ export default function BrowseCatalogView({
 
 
     const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("foodTypes");
+    nextParams.delete("occasions");
     const categoryValue = getCategoryParamValue(nextCategory);
 
     if (categoryValue) {

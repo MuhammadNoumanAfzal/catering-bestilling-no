@@ -1,4 +1,3 @@
-import { fetchCategoryUnion } from "../utils/categoryUnion.js";
 import {BROWSE_PAGE_SIZE,fetchBrowseBatch} from "../utils/browsePagination.js";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -11,8 +10,7 @@ import {
   browseProductsByOccasion,
   fetchBrowseFilterOptions,
 } from "../api/browseTaxonomyService";
-import { parseCategoryParamValue } from "../utils/categoryFilters";
-import { filterItemsByVendorLocation } from "../../vendor";
+import { parseCategoryParamValue, parseCategorySearchParams } from "../utils/categoryFilters";
 import { fetchVendorProfiles } from "../../vendor/api/vendorService";
 import { isVendorDeliverySlotAvailable } from "../../vendor/services/vendorAvailability";
 
@@ -83,7 +81,8 @@ function buildVendorLookup(vendors = []) {
 
 async function fetchBrowseProducts(variables, mode) {
   const field = mode === "occasion" ? "occasionSlug" : "foodTypeSlug";
-  return fetchCategoryUnion(input => fetchBrowseBatch(mode === "occasion" ? browseProductsByOccasion : browseProductsByFoodType, input), variables, String(variables[field] || "").split(","), field);
+  const selected = String(variables[field] || "").split(",").filter(value => value && value !== "all");
+  return fetchBrowseBatch(mode === "occasion" ? browseProductsByOccasion : browseProductsByFoodType, { ...variables, [field]: null, categorySlugs: selected });
 }
 function mergeVendorCoverage(items, vendorLookup) {
   if (!vendorLookup.size) return items;
@@ -122,7 +121,7 @@ export function useBrowseCatalogItems(mode = "food-type") {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isTaxonomyLoading, setIsTaxonomyLoading] = useState(true);
-  const categoryParam = searchParams.get("category");
+  const categoryParam = [].concat(parseCategorySearchParams(searchParams) || []).join(",");
 
   useEffect(() => {
     let isMounted = true;
@@ -171,8 +170,8 @@ export function useBrowseCatalogItems(mode = "food-type") {
         const variables = {
           foodTypeSlug: mode === "food-type" ? selectedSlug : null,
           occasionSlug: mode === "occasion" ? selectedSlug : null,
-          ...resolveLocationFilters(locationValue),
-          search: searchQuery.trim() || null,
+          ...resolveLocationFilters(searchParams.get("postCode") || searchParams.get("area") || locationValue),
+          search: searchParams.get("search") || searchQuery.trim() || null,
           sortBy: mapSortToApiValue(selectedSort),
           minRating: mapMinimumRating(selectedRating),
           dietaryTagSlugs: selectedDietary,
@@ -180,15 +179,11 @@ export function useBrowseCatalogItems(mode = "food-type") {
           after: null,
         };
         const payload = await fetchBrowseProducts(variables, mode);
-        const vendorLookup = locationValue.trim() || deliveryDate || deliveryTime
+        const vendorLookup = deliveryDate || deliveryTime
           ? buildVendorLookup(await fetchVendorProfiles())
           : new Map();
         if (!isMounted) return;
-        const visibleItems = filterItemsByVendorLocation(
-          mergeVendorCoverage(payload.items, vendorLookup),
-          locationValue,
-          (item) => item?.vendorData ?? item?.vendor ?? null,
-        ).filter(matchesDeliverySelection);
+        const visibleItems = mergeVendorCoverage(payload.items, vendorLookup).filter(matchesDeliverySelection);
         setItems(visibleItems);
         setTotalCount(locationValue.trim() || deliveryDate || deliveryTime ? visibleItems.length : payload.totalCount);
         setPageInfo(payload.pageInfo || { hasNextPage: false, endCursor: null });
@@ -202,7 +197,7 @@ export function useBrowseCatalogItems(mode = "food-type") {
     }
     loadItems();
     return () => { isMounted = false; };
-  }, [deliveryDate, deliveryTime, dietaryOptions, locationValue, mode, searchQuery, selectedDietary, selectedOffers, selectedPricing, selectedRating, selectedSlug, selectedSort]);
+  }, [deliveryDate, deliveryTime, dietaryOptions, locationValue, mode, searchQuery, selectedDietary, selectedOffers, selectedPricing, selectedRating, selectedSlug, selectedSort, searchParams]);
 
   const loadMore = async () => {
     if (isLoadingMore || !pageInfo.hasNextPage || !pageInfo.endCursor) return;
@@ -211,8 +206,8 @@ export function useBrowseCatalogItems(mode = "food-type") {
       const variables = {
         foodTypeSlug: mode === "food-type" ? selectedSlug : null,
         occasionSlug: mode === "occasion" ? selectedSlug : null,
-        ...resolveLocationFilters(locationValue),
-        search: searchQuery.trim() || null,
+        ...resolveLocationFilters(searchParams.get("postCode") || searchParams.get("area") || locationValue),
+        search: searchParams.get("search") || searchQuery.trim() || null,
         sortBy: mapSortToApiValue(selectedSort),
         minRating: mapMinimumRating(selectedRating),
         dietaryTagSlugs: selectedDietary,
@@ -220,14 +215,10 @@ export function useBrowseCatalogItems(mode = "food-type") {
         after: pageInfo.endCursor,
       };
       const payload = await fetchBrowseProducts(variables, mode);
-      const vendorLookup = locationValue.trim() || deliveryDate || deliveryTime
+      const vendorLookup = deliveryDate || deliveryTime
         ? buildVendorLookup(await fetchVendorProfiles())
         : new Map();
-      const visibleItems = filterItemsByVendorLocation(
-        mergeVendorCoverage(payload.items, vendorLookup),
-        locationValue,
-        (item) => item?.vendorData ?? item?.vendor ?? null,
-      ).filter(matchesDeliverySelection);
+      const visibleItems = mergeVendorCoverage(payload.items, vendorLookup).filter(matchesDeliverySelection);
       setItems((current) => [...current, ...visibleItems]);
       if (locationValue.trim() || deliveryDate || deliveryTime) {
         setTotalCount((current) => current + visibleItems.length);

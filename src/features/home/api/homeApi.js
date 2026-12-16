@@ -15,13 +15,13 @@ export async function fetchHomeContent(filters = {}, signal, onInitialData) {
   });
   const mapped = mapHomeResponse(response, {hasLocationSearch});
   if (!signal?.aborted) onInitialData?.(mapped);
-  const keys = ["allVendors", "searchedVendors", "featuredVendors", "popularVendors", "popularProducts"];
+  const keys = ["allVendors", "searchedVendors", "featuredVendors", "popularVendors"];
   const groups = keys.map((key) => mapped[key] || []);
   const enriched = await hydrateRatingsForItems(groups.flat());
   let offset = 0;
-  return Object.fromEntries(keys.map((key, index) => {
+  return { ...mapped, ...Object.fromEntries(keys.map((key, index) => {
     const result = enriched.slice(offset, offset + groups[index].length);
     offset += groups[index].length;
     return [key, result];
-  }));
+  })) };
 }

@@ -1263,6 +1263,7 @@ const en = {
       },
     },
     orderDetails: {
+      viewOrderedMenu: "See ordered menu",
       closeAria: "Close order details",
       overview: "Order Overview",
       title: "Order details",

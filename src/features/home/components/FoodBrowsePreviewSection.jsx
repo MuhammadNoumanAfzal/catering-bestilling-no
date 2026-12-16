@@ -16,16 +16,18 @@ export default function FoodBrowsePreviewSection({
   activeCategoryLabel,
   onSeeAllClick,
   showPreviewMenu = true,
+  browseMode = "food-type",
+  onBrowseModeChange,
 }) {
   const { t } = useTranslation();
   const [showMorePanel, setShowMorePanel] = useState(false);
   const [hasAppliedFilters, setHasAppliedFilters] = useState(false);
-  const shouldShowPreviewMenu = Boolean(activeCategoryLabel || hasAppliedFilters);
+  const shouldShowPreviewMenu = Boolean(showPreviewMenu || activeCategoryLabel || hasAppliedFilters);
 
   return (
     <section className="overflow-x-clip bg-white px-4 py-6 sm:px-8 lg:px-20">
       <div className="relative mx-auto w-full max-w-7xl">
-        <BrowseTabs activeId="food-type" gapless showCenterDivider />
+        <BrowseTabs activeId={browseMode} onTabChange={onBrowseModeChange} gapless showCenterDivider />
 
         <BrowseCategoryStrip
           activeCategory={selectedCategory}

@@ -2,7 +2,7 @@ import {modificationRetryKey} from '../../order/api/modificationSubmission.js';
 import {notifyOrderChanged} from "../../order/api/modificationPricing.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useLocation, useParams } from "react-router-dom";
+import { useLocation, useMatch, useNavigate, useParams } from "react-router-dom";
 import { FiSearch } from "react-icons/fi";
 import { useTranslation } from "react-i18next";
 import { showAuthErrorAlert, showSuccessToast } from "../../../utils/alerts";
@@ -65,6 +65,10 @@ export default function VendorOrdersPage() {
   const adjustmentAttempts=useRef(new Map());
   const { t } = useTranslation();
   const location = useLocation();
+  const navigate = useNavigate();
+  const dashboardModifyMatch = useMatch("/client-dashboard/orders/:orderId/modify");
+  const orderModifyMatch = useMatch("/orders/:orderId/modify");
+  const isModifyPage = Boolean(dashboardModifyMatch || orderModifyMatch);
   const { orderId: routeOrderId } = useParams();
   const autoOpenReview = new URLSearchParams(location.search).get("action") === "review";
   const fromOrderConfirmation = Boolean(location.state?.fromOrderConfirmation);
@@ -81,7 +85,6 @@ export default function VendorOrdersPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [isChangeRequestOpen, setIsChangeRequestOpen] = useState(false);
-  const [isModifyModalOpen, setIsModifyModalOpen] = useState(false);
   const [isModifySaving, setIsModifySaving] = useState(false);
   const [isResolvingVendorAdjustment, setIsResolvingVendorAdjustment] = useState(false);
   const [isPrimingCompletedOrder, setIsPrimingCompletedOrder] = useState(fromOrderConfirmation);
@@ -99,6 +102,12 @@ export default function VendorOrdersPage() {
     selectedOrderDetailError,
   } = useSelector((state) => state.orders);
   const normalizedOrders = Array.isArray(orders) ? orders : [];
+
+  useEffect(() => {
+    if (!routeOrderId && location.state?.openOrderId) {
+      navigate(`/client-dashboard/orders/${encodeURIComponent(location.state.openOrderId)}${location.search}`, { replace: true });
+    }
+  }, [routeOrderId, location.state, location.search, navigate]);
 
   useEffect(() => {
     if (!openOrderId || (!routeOrderId && normalizedOrders.length === 0) || selectedOrder) {
@@ -121,8 +130,23 @@ export default function VendorOrdersPage() {
     openedRouteOrderRef.current = normalizedOpenOrderId;
     setIsChangeRequestOpen(false);
     setSelectedOrder(matchingOrder || { rawId: normalizedOpenOrderId, id: normalizedOpenOrderId });
+    dispatch(clearSelectedOrderDetail());
     dispatch(fetchClientOrderDetail(matchingOrder?.rawId || matchingOrder?.id || normalizedOpenOrderId));
   }, [dispatch, normalizedOrders, openOrderId, routeOrderId, selectedOrder]);
+
+  useEffect(() => {
+    if (!routeOrderId || isModifyPage || !selectedOrderDetail || isResolvingVendorAdjustment) return;
+    let pending = false;
+    const refreshDetail = () => {
+      if (pending || document.visibilityState !== "visible") return;
+      pending = true;
+      dispatch(fetchClientOrderDetail({orderId: routeOrderId, silent: true})).finally(() => { pending = false; });
+    };
+    const timer = window.setInterval(refreshDetail, 10000);
+    window.addEventListener("focus", refreshDetail);
+    document.addEventListener("visibilitychange", refreshDetail);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", refreshDetail); document.removeEventListener("visibilitychange", refreshDetail); };
+  }, [dispatch, routeOrderId, isModifyPage, Boolean(selectedOrderDetail), isResolvingVendorAdjustment]);
 
   useEffect(() => {
     const requests = [];
@@ -384,9 +408,7 @@ export default function VendorOrdersPage() {
   }
 
   function handleOpenDetails(order) {
-    setIsChangeRequestOpen(false);
-    setSelectedOrder(order);
-    dispatch(fetchClientOrderDetail(order.rawId || order.id));
+    navigate(`/client-dashboard/orders/${encodeURIComponent(order.rawId || order.id)}`);
   }
 
   function handleViewChangeRequest(order) {
@@ -396,11 +418,11 @@ export default function VendorOrdersPage() {
   }
 
   function handleCloseDetails() {
-    setIsModifyModalOpen(false);
     setIsChangeRequestOpen(false);
     setModifyError("");
     setSelectedOrder(null);
     dispatch(clearSelectedOrderDetail());
+    if (routeOrderId) navigate("/client-dashboard/orders");
   }
 
   async function handleModifySave(nextValues) {
@@ -431,13 +453,14 @@ export default function VendorOrdersPage() {
       ]);
       notifyOrderChanged(orderId);
       await showSuccessToast(result.message);
-      setIsModifyModalOpen(false);
+      if (isModifyPage) navigate(`/client-dashboard/orders/${encodeURIComponent(orderId)}`, { replace: true });
     } catch (error) {
       const message =
         error instanceof Error
           ? error.message
           : t("modifyOrder.saveFailed");
       setModifyError(message);
+      await showAuthErrorAlert(message, t("modifyOrder.failedTitle"));
     } finally {
       setIsModifySaving(false);
     }
@@ -505,13 +528,13 @@ export default function VendorOrdersPage() {
     }
   }
 
-  if ((isLoading || isPrimingCompletedOrder) && normalizedOrders.length === 0) {
+  if (!routeOrderId && (isLoading || isPrimingCompletedOrder) && normalizedOrders.length === 0) {
     return (
       <OrdersLoadingState rows={5} columns={7} />
     );
   }
 
-  if (error) {
+  if (!routeOrderId && error) {
     return (
       <OrdersErrorState
         message={error}
@@ -522,7 +545,7 @@ export default function VendorOrdersPage() {
 
   return (
     <div className="space-y-6">
-      <section>
+      {!routeOrderId && <><section>
         <h1 className="type-h2 text-[#191919]">{t("vendorPanel.nav.orders")}</h1>
         <p className="mt-2 type-para text-[#635b53]">
           {t("vendorPanel.orders.description")}
@@ -676,20 +699,21 @@ export default function VendorOrdersPage() {
             totalPages={totalPages}
           />
         </div>
-      </section>
+      </section></>}
 
       <OrderDetailsModal
+        page
         autoOpenReview={autoOpenReview}
         order={selectedOrderDetail || selectedOrder}
         isLoading={selectedOrderDetailStatus === "loading"}
         isResolvingVendorAdjustment={isResolvingVendorAdjustment}
         error={selectedOrderDetailError}
-        isOpen={Boolean(selectedOrder) && !isChangeRequestOpen && !isModifyModalOpen}
+        isOpen={Boolean(selectedOrder) && !isChangeRequestOpen && !isModifyPage}
         onApproveVendorAdjustment={handleApproveVendorChanges}
         onClose={handleCloseDetails}
         onModify={() => {
           setModifyError("");
-          setIsModifyModalOpen(true);
+          navigate(`/client-dashboard/orders/${encodeURIComponent(selectedOrderDetail?.rawId || selectedOrder?.rawId || routeOrderId)}/modify`);
         }}
         onRejectVendorAdjustment={handleRejectVendorChanges}
       />
@@ -705,16 +729,19 @@ export default function VendorOrdersPage() {
         onClose={handleCloseDetails}
       />
 
-      {isModifyModalOpen ? (
+      {isModifyPage && selectedOrderDetail && selectedOrderDetailStatus === "succeeded" ? (
         <ModifyOrderModal
+          page
           error={modifyError}
           initialValue={mapOrderToModifyForm(selectedOrderDetail || selectedOrder)}
           isLoading={selectedOrderDetailStatus === "loading"}
           isSaving={isModifySaving}
-          onCancel={() => setIsModifyModalOpen(false)}
+          onCancel={() => navigate(`/client-dashboard/orders/${encodeURIComponent(routeOrderId)}`)}
           onSave={handleModifySave}
         />
       ) : null}
+      {isModifyPage && selectedOrderDetailStatus === "failed" && <OrdersErrorState message={selectedOrderDetailError} onRetry={() => dispatch(fetchClientOrderDetail(routeOrderId))} />}
+      {isModifyPage && selectedOrderDetailStatus !== "failed" && selectedOrderDetailStatus !== "succeeded" && <OrdersLoadingState rows={3} columns={2} />}
     </div>
   );
 }

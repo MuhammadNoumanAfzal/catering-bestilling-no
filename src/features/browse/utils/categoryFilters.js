@@ -65,13 +65,21 @@ export function parseCategoryParamValue(value) {
   const categories = `${value}`
     .split(",")
     .map((item) => item.trim())
-    .filter(Boolean);
+    .filter((item) => item && item.toLowerCase() !== "all");
 
   if (categories.length === 0) {
     return null;
   }
 
   return categories.length === 1 ? categories[0] : categories;
+}
+
+export function parseCategorySearchParams(params) {
+  const values = [params.get("category"), params.get("foodTypes"), params.get("occasions")]
+    .flatMap((value) => (value || "").split(","))
+    .map((value) => value.trim())
+    .filter((value) => value && value.toLowerCase() !== "all");
+  return parseCategoryParamValue([...new Set(values)].join(","));
 }
 
 export function toggleCategorySelection(selection, value) {

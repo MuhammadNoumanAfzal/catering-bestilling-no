@@ -81,7 +81,7 @@ export default function OrdersTable({ orders, onOpenDetails, onViewChangeRequest
               <td className="px-3 py-3 font-semibold">
                 <div className="flex items-center gap-2">
                   <span>{order.id}</span><OrderOfferBadge orderId={order.rawId || order.orderId || order.id}/>
-                  {order.isModified ? (
+                  {order.isModified || order.hasAppliedChange ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#fff2e9] px-2.5 py-1 text-[11px] font-semibold text-[#cf6e38]">
                       <FiStar className="fill-current text-[11px]" />
                       {t("vendorPanel.orders.modified")}
@@ -164,7 +164,7 @@ export default function OrdersTable({ orders, onOpenDetails, onViewChangeRequest
                 <p className="mt-1 text-base font-semibold text-[#232323]">
                   {order.id}
                 </p>
-                {order.isModified ? (
+                {order.isModified || order.hasAppliedChange ? (
                   <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#fff2e9] px-2.5 py-1 text-[11px] font-semibold text-[#cf6e38]">
                     <FiStar className="fill-current text-[11px]" />
                     {t("vendorPanel.orders.modified")}

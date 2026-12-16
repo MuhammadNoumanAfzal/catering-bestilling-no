@@ -11,6 +11,7 @@ export default function HeroSection({
   hasValidPostalCode,
   onSearch,
   searchValidationMessage,
+  selectedCategoryLabel,
 }) {
   const { t } = useTranslation();
 
@@ -41,6 +42,7 @@ export default function HeroSection({
               </p>
 
               <div className="mt-4 max-w-[620px] sm:mt-5">
+                {selectedCategoryLabel && <p className="mb-3 text-sm font-semibold text-[#b35429]">{t("browse.categoryPickerTitle")}: {selectedCategoryLabel}</p>}
                 <div className="grid gap-2.5 sm:gap-3 md:grid-cols-[1.2fr_0.75fr_0.68fr]">
                   <div className="flex h-12 items-center rounded-xl border border-[#e7d8cd] bg-white px-3.5 shadow-[0_10px_24px_rgba(97,63,39,0.06)] sm:h-14 sm:px-4">
                     <FiMapPin className="shrink-0 text-sm text-[#8b7b70]" />

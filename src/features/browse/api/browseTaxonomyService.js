@@ -2,7 +2,6 @@ import { formatMoney } from "../../pricing/formatMoney.js";
 import { independentAddOnsEnabled, isIndependentAddOn, standaloneProductFields, orderableProductFilter } from "../../menu/utils/addOnTypes";
 import { toCustomerVatInclusivePrice } from "../../pricing/customerPricing";
 import { graphqlRequest } from "../../../lib/api/graphqlClient";
-import { hydrateRatingsForItems } from "../../../utils/ratingHydrator";
 import { createCatalogCache } from '../../../utils/catalogCache.js';
 import { getStoredAccessToken } from '../../../lib/auth/authSession';
 
@@ -95,6 +94,7 @@ const GET_OCCASIONS_QUERY = `
 const BROWSE_PRODUCTS_BY_FOOD_TYPE_QUERY = `
   query BrowseProductsByFoodType(
     $foodTypeSlug: String
+    $categorySlugs: [String!]
     $postCode: String
     $areaName: String
     $search: String
@@ -118,6 +118,7 @@ const BROWSE_PRODUCTS_BY_FOOD_TYPE_QUERY = `
     }
     products(
       foodTypeSlug: $foodTypeSlug
+      categorySlugs: $categorySlugs
       postCode: $postCode
       areaName: $areaName
       search: $search
@@ -229,6 +230,7 @@ const BROWSE_PRODUCTS_BY_FOOD_TYPE_QUERY = `
 const BROWSE_PRODUCTS_BY_OCCASION_QUERY = `
   query BrowseProductsByOccasion(
     $occasionSlug: String
+    $categorySlugs: [String!]
     $postCode: String
     $areaName: String
     $search: String
@@ -252,6 +254,7 @@ const BROWSE_PRODUCTS_BY_OCCASION_QUERY = `
     }
     products(
       occasionSlug: $occasionSlug
+      categorySlugs: $categorySlugs
       postCode: $postCode
       areaName: $areaName
       search: $search
@@ -520,10 +523,7 @@ function isPrimaryMenuProduct(node) {
 function mapProductNode(node, mode) {
   const vendor = node?.vendor || {};
   const mappedVendor = mapBrowseVendor(vendor);
-  const categoryTags =
-    mode === "occasion"
-      ? (node?.occasions || []).map((item) => item.slug).filter(Boolean)
-      : (node?.foodTypes || []).map((item) => item.slug).filter(Boolean);
+  const categoryTags = [...(node?.foodTypes || []), ...(node?.occasions || [])].map((item) => item.slug).filter(Boolean);
   const dietaryTags = Array.isArray(node?.dietaryTags)
     ? node.dietaryTags
         .map((tag) => {
@@ -607,7 +607,6 @@ async function loadProductsByFoodType(variables) {
 
   const payload = mapConnectionPayload(data?.products, "food-type");
   payload.dietaryTags = Array.isArray(data?.dietaryTags) ? data.dietaryTags.filter((tag) => tag?.isActive !== false) : [];
-  payload.items = await hydrateRatingsForItems(payload.items);
   return payload;
 }
 
@@ -622,7 +621,6 @@ async function loadProductsByOccasion(variables) {
 
   const payload = mapConnectionPayload(data?.products, "occasion");
   payload.dietaryTags = Array.isArray(data?.dietaryTags) ? data.dietaryTags.filter((tag) => tag?.isActive !== false) : [];
-  payload.items = await hydrateRatingsForItems(payload.items);
   return payload;
 }
 
@@ -717,6 +715,5 @@ export async function browseMenus(variables, mode) {
     items,
     pageInfo: { hasNextPage: Boolean(connection?.pageInfo?.hasNextPage), endCursor: connection?.pageInfo?.endCursor || null },
   };
-  payload.items = await hydrateRatingsForItems(payload.items);
   return payload;
 }

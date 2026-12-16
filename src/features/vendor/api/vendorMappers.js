@@ -227,6 +227,7 @@ function buildMenuItem(product, subcategory = "Menu Item", fallbackId) {
     productType: product.productType || "menu",
     minimumQuantity,
     title: product.name,
+    rating: Number.isFinite(Number(product.averageRating)) ? Number(product.averageRating).toFixed(1) : "0.0",
     image: product.coverImage?.fileUrl || "",
     serves,
     subcategory,

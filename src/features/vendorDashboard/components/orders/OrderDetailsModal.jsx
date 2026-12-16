@@ -221,6 +221,7 @@ export default function OrderDetailsModal({
   isResolvingVendorAdjustment = false,
   isLoading = false,
   error = "",
+  page = false,
 }) {
   const { t } = useTranslation();
   if (!isOpen || !order) {
@@ -252,23 +253,26 @@ export default function OrderDetailsModal({
     .join(", ");
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(31,22,15,0.42)] px-3 py-4 backdrop-blur-[4px]">
-      <div className="relative flex max-h-[90dvh] w-full max-w-[720px] flex-col overflow-hidden rounded-[24px] border border-[#e9e2da] bg-[#faf8f5] shadow-[0_24px_70px_rgba(24,18,14,0.20)]">
+    <div className={page ? "mx-auto w-full max-w-5xl" : "fixed inset-0 z-50 flex items-center justify-center bg-[rgba(31,22,15,0.42)] px-3 py-4 backdrop-blur-[4px]"}>
+      <div className={page ? "relative w-full overflow-hidden rounded-[24px] border border-[#e9e2da] bg-[#faf8f5] shadow-[0_12px_35px_rgba(24,18,14,0.08)]" : "relative flex max-h-[90dvh] w-full max-w-[720px] flex-col overflow-hidden rounded-[24px] border border-[#e9e2da] bg-[#faf8f5] shadow-[0_24px_70px_rgba(24,18,14,0.20)]"}>
 
 
-        <button
+        {!page && <button
           type="button"
           onClick={onClose}
           className="absolute right-4 top-4 z-10 cursor-pointer rounded-lg p-2 text-[#807166] transition hover:bg-[#f5f2ed] hover:text-[#30251e]"
           aria-label={t("vendorPanel.orderDetails.closeAria")}
         >
           <FiX className="text-[18px]" />
-        </button>
+        </button>}
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-          <header className="border-b border-[#ece6df] bg-white px-5 py-5 pr-14 sm:px-6">
-            <h2 className="text-xl font-semibold tracking-tight text-[#29221c] sm:text-2xl">{t("vendorPanel.orderDetails.title")}</h2>
-            <p className="mt-1 text-sm text-[#9a8b7d]">{order.invoiceId || order.id}</p>
+        <div className={page ? "w-full" : "min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"}>
+          <header className="border-b border-[#ece6df] bg-white px-5 py-5 sm:px-6">
+            {page && <button type="button" onClick={onClose} className="mb-3 text-sm font-semibold text-[#c65c2d] hover:underline">← {t("vendorPanel.nav.orders")}</button>}
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div><h1 className="text-xl font-semibold tracking-tight text-[#29221c] sm:text-2xl">{t("vendorPanel.orderDetails.title")}</h1><p className="mt-1 text-sm text-[#9a8b7d]">{order.invoiceId || order.id}</p></div>
+              {page && <div className="flex flex-wrap items-center gap-2"><a href="#ordered-menu" className="inline-flex rounded-lg border border-[#e0d6cb] px-4 py-2 text-sm font-semibold text-[#633d29] hover:bg-[#fff8f1]">{t("vendorPanel.orderDetails.viewOrderedMenu", { defaultValue: "See ordered menu" })}</a>{onModify && <button type="button" onClick={onModify} disabled={isLoading || order.canModify === false} className="rounded-lg bg-[#cf6e38] px-4 py-2 text-sm font-semibold text-white hover:bg-[#b95e2d] disabled:cursor-not-allowed disabled:opacity-50">{order.canModify === false ? t("vendorPanel.orderDetails.modificationClosed") : t("vendorPanel.orderDetails.modifyOrder")}</button>}</div>}
+            </div>
           </header>
 
           <div className="px-4 pt-1 sm:px-5"><ModificationSettlementNotice orderId={order.rawId || order.orderId || order.id} request={order.pendingModificationRequest || order.latestModificationRequest}/></div><OrderOfferBadge orderId={order.rawId || order.orderId || order.id}/><OrderPaymentSection key={`payment-${order.rawId || order.orderId || order.id}`} orderId={order.rawId || order.orderId || order.id} />
@@ -348,7 +352,7 @@ export default function OrderDetailsModal({
               </div>
             </div>
 
-            <section>
+            <section id="ordered-menu" className="scroll-mt-24">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="type-h3 text-[#1f1f1f]">{t("vendorPanel.orderDetails.items")}</h3>
                 <span className="rounded-full bg-[#fff1e8] px-3 py-1 text-[12px] font-semibold text-[#cf6e38]">
@@ -773,7 +777,7 @@ export default function OrderDetailsModal({
               <p className="text-xs font-medium text-[#8d7d70]">{t("vendorPanel.orderDetails.grandTotal")}</p>
               <p className="text-2xl font-semibold tracking-tight tabular-nums text-[#2d251e]">{order.total}</p>
             </div>
-            {onModify ? <button type="button" onClick={onModify} disabled={isLoading || order.canModify === false} className="rounded-lg border border-[#e0d6cb] bg-white px-3.5 py-2 text-xs font-semibold text-[#6a5545] transition hover:border-[#c86a37] hover:bg-[#fff8f1] disabled:cursor-not-allowed disabled:opacity-50">
+            {!page && onModify ? <button type="button" onClick={onModify} disabled={isLoading || order.canModify === false} className="rounded-lg border border-[#e0d6cb] bg-white px-3.5 py-2 text-xs font-semibold text-[#6a5545] transition hover:border-[#c86a37] hover:bg-[#fff8f1] disabled:cursor-not-allowed disabled:opacity-50">
               {order.canModify === false ? t("vendorPanel.orderDetails.modificationClosed") : t("vendorPanel.orderDetails.modifyOrder")}
             </button> : null}
           </footer>
