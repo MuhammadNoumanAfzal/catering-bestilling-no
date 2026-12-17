@@ -76,7 +76,7 @@ function isToday(dateValue) {
   return `${dateValue ?? ""}`.trim() === getTodayDateValue();
 }
 
-function validateModifyForm(formState, t, vendorProfile = null) {
+function validateModifyForm(formState, t, vendorProfile = null, unchangedSchedule = false, unchangedPostalCode = false) {
   const address = `${formState.address ?? ""}`.trim();
   const city = `${formState.city ?? ""}`.trim();
   const postalCode = `${formState.postalCode ?? ""}`.trim();
@@ -89,7 +89,7 @@ function validateModifyForm(formState, t, vendorProfile = null) {
     return t("modifyOrder.errors.selectDate");
   }
 
-  if (date < today) {
+  if (!unchangedSchedule && date < today) {
     return t("modifyOrder.errors.futureDate");
   }
 
@@ -101,7 +101,7 @@ function validateModifyForm(formState, t, vendorProfile = null) {
     return t("modifyOrder.errors.time24h");
   }
 
-  if (isToday(date)) {
+  if (!unchangedSchedule && isToday(date)) {
     const selectedMinutes = parseTimeToMinutes(time);
     const now = new Date();
     const currentMinutes = now.getHours() * 60 + now.getMinutes();
@@ -132,12 +132,14 @@ function validateModifyForm(formState, t, vendorProfile = null) {
   }
 
   if (vendorProfile) {
-    if (!isVendorAvailableForPostalCode(vendorProfile, postalCode)) {
+    if (!unchangedPostalCode && !isVendorAvailableForPostalCode(vendorProfile, postalCode)) {
       return t("modifyOrder.errors.vendorPostalUnavailable", {
         postalCode,
         vendor: vendorProfile.name || t("modifyOrder.thisVendor"),
       });
     }
+
+    if (unchangedSchedule) return "";
 
     if (isVendorClosedOnDate(vendorProfile, date)) {
       return t("modifyOrder.errors.vendorClosedOnDate", {
@@ -249,6 +251,7 @@ export default function ModifyOrderModal({
   const guestCountInvalid = !Number.isInteger(Number(formState.personCount)) || Number(formState.personCount) < minimumGuests;
   const minimumGuestMessage = /^(no|nb|nn)/i.test(i18n.language) ? `Minimum antall gjester for denne menyen er ${minimumGuests}.` : `The minimum number of guests for this menu is ${minimumGuests}.`;
   const unchangedSchedule = formState.date === initialValue?.date && normalizedTime === normalizeTime24h(initialValue?.time);
+  const unchangedPostalCode = String(formState.postalCode || "").replace(/\s/g, "") === String(initialValue?.postalCode || "").replace(/\s/g, "");
   const bookingDates = useBookingCalendar([vendorProfile], calendarMonth, isCalendarOpen);
   useEffect(() => {
     let active = true;
@@ -319,7 +322,7 @@ export default function ModifyOrderModal({
       };
     }
 
-    if (!isVendorAvailableForPostalCode(vendorProfile, normalizedPostalCode)) {
+    if (!unchangedPostalCode && !isVendorAvailableForPostalCode(vendorProfile, normalizedPostalCode)) {
       return {
         tone: "error",
         title: t("modifyOrder.unavailableTitle"),
@@ -329,6 +332,8 @@ export default function ModifyOrderModal({
         }),
       };
     }
+
+    if (unchangedSchedule) return null;
 
     if (isVendorClosedOnDate(vendorProfile, formState.date)) {
       return {
@@ -377,7 +382,7 @@ export default function ModifyOrderModal({
         ? t("modifyOrder.availableWindows", { windows: slotSummary })
         : "",
     };
-  }, [formState.date, formState.postalCode, normalizedTime, t, vendorProfile]);
+  }, [formState.date, formState.postalCode, normalizedTime, t, vendorProfile, unchangedSchedule, unchangedPostalCode]);
   useEffect(() => {
     if (!initialValue?.orderId) return;
     let active = true; setPricingContext(null);
@@ -433,7 +438,7 @@ export default function ModifyOrderModal({
     }
 
     setValidationError("");
-    setFormState((current) => ({ ...current, date, time: "" }));
+    setFormState((current) => date === current.date ? current : ({ ...current, date, time: "" }));
     setIsCalendarOpen(false);
   };
 
@@ -443,14 +448,14 @@ export default function ModifyOrderModal({
       return;
     }
     if (!scheduleAvailable) { setValidationError(t("checkout.slotUnavailableMessage")); return; }
-    const nextValidationError = validateModifyForm(formState, t, vendorProfile);
+    const nextValidationError = validateModifyForm(formState, t, vendorProfile, unchangedSchedule, unchangedPostalCode);
 
     if (nextValidationError) {
       setValidationError(nextValidationError);
       return;
     }
 
-    if (isVendorAvailabilityLoading) {
+    if (isVendorAvailabilityLoading && !unchangedSchedule) {
       setValidationError(t("modifyOrder.checkingAvailability"));
       return;
     }
@@ -485,7 +490,7 @@ export default function ModifyOrderModal({
           <button type="button" disabled={isSaving} onClick={onCancel} aria-label={t("alerts.cancel")} className="rounded-lg p-2 text-[#9b8776] hover:bg-[#f7f3ee]">{page ? t("alerts.cancel") : <FiX size={18}/>}</button>
         </header>
         <div className={page ? "space-y-4 px-4 py-4 sm:px-6" : "min-h-0 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"}>
-          {pricingContext?.modificationCutoff && <p className="text-[13px]!">{t('modifyEnhance.cutoff',{defaultValue:i18n.language.startsWith('no')?'Frist for endringer':'Modification deadline'})}: {dateTime(pricingContext.modificationCutoff,(en,no)=>/^(no|nb|nn)/i.test(i18n.language)?no:en)}</p>}
+          {pricingContext?.modificationCutoff && <p className="text-[13px]!">{t('modifyEnhance.cutoff',{defaultValue:i18n.language.startsWith('no')?'Frist for endringer':'Modification deadline'})}: {dateTime(pricingContext.modificationCutoff,(en,no)=>/^(no|nb|nn)/i.test(i18n.language)?no:en,{showTimezone:false})}</p>}
           {pricingContext?.canModify===false && <p role="alert" className="text-[14px]! text-red-800">{pricingContext.modificationIneligibilityReason || t('modifyOrder.noLongerModifiable')}</p>}
           {currentEstimate?.requiresCustomerReauthorization===true && <p role="status" className="text-[14px]! text-amber-900">{t('modifyEnhance.reauthorization',{defaultValue:/^(no|nb|nn)/i.test(i18n.language)?'Endringen kan kreve ny betalingsgodkjenning.':'This change may require new payment authorization.'})}</p>}
           <section className="rounded-xl border border-[#eadfce] bg-[#fbf8f3] p-4">
@@ -603,7 +608,7 @@ export default function ModifyOrderModal({
                 </div>
               ) : slotsError || deliverySlots.length === 0 ? (
                 <div className="rounded-[10px] border border-[#f1c8bb] bg-[#fff5f1] px-3 py-2 text-sm text-[#8a5642]">
-                  {slotsError ? t("menu.availabilityCheckFailed") : unchangedSchedule ? t("modifyEnhance.selected") : t("modifyEnhance.noTimes")}
+                  {unchangedSchedule ? t("modifyEnhance.selected") : slotsError ? t("menu.availabilityCheckFailed") : t("modifyEnhance.noTimes")}
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -799,7 +804,7 @@ export default function ModifyOrderModal({
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={isLoading || isSaving || isVendorAvailabilityLoading || !scheduleAvailable || guestCountInvalid || estimateLoading || estimateError || !currentEstimate || !estimateMatchesOrder || currentEstimate.isEligible !== true || amounts.proposed == null}
+            disabled={isLoading || isSaving || (isVendorAvailabilityLoading && !unchangedSchedule) || !scheduleAvailable || guestCountInvalid || estimateLoading || estimateError || !currentEstimate || !estimateMatchesOrder || currentEstimate.isEligible !== true || amounts.proposed == null}
             className="cursor-pointer rounded-[10px] bg-[#cf6e38] px-4 py-2.5 text-[14px] font-semibold text-white transition hover:bg-[#bb602d] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
             {isSaving ? t("modifyOrder.sending") : t("modifyOrder.sendRequest")}
