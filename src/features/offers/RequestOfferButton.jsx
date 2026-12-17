@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { CalendarDays, Send, Tag, Users, X } from 'lucide-react';
 import { useAuth } from '../auth';
 import { offerRequest, newIdempotencyKey, offersEnabled } from './offerApi';
-import { hasContactDetails, moneyToOre } from './offerModel';
+import { hasContactDetails, validQuote } from './offerModel';
 import { useOfferText, offerError } from './offerText';
 import { fetchVendors } from '../vendor/api/vendorService';
 import { adaptApiVendorToProfile } from '../vendor/api/vendorMappers';
@@ -29,6 +29,8 @@ export default function RequestOfferButton({vendor,menu,summary,items,eligible=t
   return ()=>{active=false;};
  },[open,loadCoverage,coverageAttempt]);
  const validPostcode=/^\d{4}$/.test(postcode);
+ const targetProvided=target.trim().length>0;
+ const targetValid=!targetProvided||validQuote(target,menu.priceWithTax ?? menu.price);
  const covered=validPostcode&&Boolean(coverage)&&isVendorAvailableForPostalCode(coverage,postcode);
  const deliveryAreas=coverage?.serviceAreas||[];
  const pending=useRef(false),keys=useRef(new Map()),dialog=useRef(null),button=useRef(null);
@@ -38,8 +40,8 @@ export default function RequestOfferButton({vendor,menu,summary,items,eligible=t
  if(!offersEnabled||!eligible)return null;
  const ready=Boolean(summary?.deliveryDate&&summary?.deliveryTime&&Number(summary?.personCount)>0);
  async function submit(event){
-  event.preventDefault();if(pending.current||!ready||!covered||coverageLoading||coverageFailed)return;pending.current=true;setBusy(true);setError('');
-  const input={vendorId:String(vendor.id),menuId:String(menu.id),deliveryDate:summary.deliveryDate,deliveryTime:summary.deliveryTime,personCount:Number(summary.personCount),postalCode:postcode,message:message.trim(),targetPricePerPerson:target?target.replace(',','.'):null,items};
+  event.preventDefault();if(pending.current||!ready||!covered||coverageLoading||coverageFailed||!targetValid)return;pending.current=true;setBusy(true);setError('');
+  const input={vendorId:String(vendor.id),menuId:String(menu.id),deliveryDate:summary.deliveryDate,deliveryTime:summary.deliveryTime,personCount:Number(summary.personCount),postalCode:postcode,message:message.trim(),targetPricePerPerson:targetProvided?target.trim().replace(',','.'):null,items};
   const signature=JSON.stringify(input);if(!keys.current.has(signature))keys.current.set(signature,newIdempotencyKey());
   try{
    const freshCoverage=await loadCoverage();setCoverage(freshCoverage);
@@ -61,5 +63,5 @@ export default function RequestOfferButton({vendor,menu,summary,items,eligible=t
  {coverageLoading?<p>{text('Checking delivery areas...','Sjekker leveringsomr\u00e5der...')}</p>:coverageFailed?<><p>{text('Delivery coverage could not be checked. Please retry before sending.','Kunne ikke sjekke levering. Pr\u00f8v igjen f\u00f8r du sender.')}</p><button type="button" className="offer-button secondary" onClick={()=>{setCoverage(null);setCoverageLoading(true);setCoverageFailed(false);setCoverageAttempt(value=>value+1);}}>{text('Retry','Pr\u00f8v igjen')}</button></>:validPostcode&&coverage?<>
  <p className={covered?'offer-coverage-available':'offer-coverage-unavailable'}>{covered?text('Delivery is available to this postcode.','Levering er tilgjengelig til dette postnummeret.'):text('Sorry, this vendor does not deliver to this postcode.','Beklager, leverand\u00f8ren leverer ikke til dette postnummeret.')}</p>
  {!covered&&(deliveryAreas.length?<DeliveryAreas areas={deliveryAreas} text={text}/>:<p>{text('No delivery areas are currently available for this vendor.','Ingen leveringsomr\u00e5der er tilgjengelige for denne leverand\u00f8ren.')}</p>)}
- </>:null}</div><label>{text('Message to the vendor','Melding til leverandøren')}<textarea required minLength={2} maxLength={2000} value={message} onChange={e=>setMessage(e.target.value)} placeholder={text('Tell the vendor what you are looking for…','Fortell leverandøren hva du ønsker…')}/></label><label>{text('Target price per person (optional, NOK)','Ønsket pris per person (valgfritt, NOK)')}<input inputMode="decimal" value={target} onChange={e=>setTarget(e.target.value)} /></label>{hasContactDetails(message)?<div className="offer-notice warning">{text('Contact details and links will be hidden. Please keep the conversation on GoCatering.','Kontaktopplysninger og lenker skjules. Hold samtalen på GoCatering.')}</div>:null}{error?<div className="offer-notice error" role="alert">{error}</div>:null}<footer><button type="button" className="offer-button secondary" disabled={busy} onClick={close}>{text('Cancel','Avbryt')}</button><button className="offer-button primary" disabled={busy||!ready||!covered||coverageLoading||coverageFailed||!message.trim()||(target&&(moneyToOre(target)===null||moneyToOre(target)<=0))}><Send size={16}/>{busy?text('Sending…','Sender…'):text('Send request','Send forespørsel')}</button></footer><p className="offer-fine-print">{text('You pay nothing until you accept an offer and pay in checkout.','Du betaler ingenting før du godtar et tilbud og betaler i kassen.')}</p></form></dialog></div>;
+ </>:null}</div><label>{text('Message to the vendor','Melding til leverandøren')}<textarea required minLength={2} maxLength={2000} value={message} onChange={e=>setMessage(e.target.value)} placeholder={text('Tell the vendor what you are looking for…','Fortell leverandøren hva du ønsker…')}/></label><label>{text('Target price per person (optional, NOK)','Ønsket pris per person (valgfritt, NOK)')}<input inputMode="decimal" value={target} aria-invalid={targetProvided&&!targetValid} aria-describedby={targetProvided&&!targetValid?"offer-target-price-error":undefined} onChange={e=>{setTarget(e.target.value);setError('');}} />{targetProvided&&!targetValid&&<small id="offer-target-price-error" role="alert" className="text-red-800">{text('Target price must be above zero and lower than the normal menu price.','Ønsket pris må være over null og lavere enn vanlig menypris.')}</small>}</label>{hasContactDetails(message)?<div className="offer-notice warning">{text('Contact details and links will be hidden. Please keep the conversation on GoCatering.','Kontaktopplysninger og lenker skjules. Hold samtalen på GoCatering.')}</div>:null}{error?<div className="offer-notice error" role="alert">{error}</div>:null}<footer><button type="button" className="offer-button secondary" disabled={busy} onClick={close}>{text('Cancel','Avbryt')}</button><button className="offer-button primary" disabled={busy||!ready||!covered||coverageLoading||coverageFailed||!message.trim()||!targetValid}><Send size={16}/>{busy?text('Sending…','Sender…'):text('Send request','Send forespørsel')}</button></footer><p className="offer-fine-print">{text('You pay nothing until you accept an offer and pay in checkout.','Du betaler ingenting før du godtar et tilbud og betaler i kassen.')}</p></form></dialog></div>;
 }

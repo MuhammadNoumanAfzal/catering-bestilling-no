@@ -14,10 +14,11 @@ export default function SelectedFilterChip({
     <button
       type="button"
       onClick={onRemove}
-      className={`type-subpara inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border px-3 transition hover:opacity-90 ${toneClassName}`}
+      aria-label={`${label} ×`}
+      className={`type-subpara inline-flex min-h-9 max-w-full cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-left transition hover:opacity-90 ${toneClassName}`}
     >
-      <span>{label}</span>
-      <FiX className="text-[14px]" />
+      <span className="min-w-0 break-words">{label}</span>
+      <FiX className="shrink-0 text-[14px]" />
     </button>
   );
 }

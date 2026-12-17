@@ -24,6 +24,8 @@ export default function BrowseFilterBar({
   onControlInteract,
   onApply,
   resultsAnchorId,
+  categoryChips = [],
+  onClearCategories,
 }) {
   const { t } = useTranslation();
   const [activeFilters, setActiveFilters] = useState([]);
@@ -203,6 +205,7 @@ export default function BrowseFilterBar({
     setActiveFilters([]);
     setOpenDropdown(null);
     clearBrowseFilters();
+    onClearCategories?.();
   };
 
   const toggleFilter = (key) => {
@@ -266,7 +269,7 @@ export default function BrowseFilterBar({
         </div>
 
         <SelectedFilterChipsRow
-          chips={selectedFilterChips}
+          chips={[...categoryChips, ...selectedFilterChips]}
           onClearAll={clearAllFilters}
         />
       </div>

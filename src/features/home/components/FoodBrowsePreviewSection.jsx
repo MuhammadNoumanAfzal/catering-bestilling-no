@@ -10,6 +10,7 @@ export default function FoodBrowsePreviewSection({
   dietaryOptions = [],
   moreOptions = [],
   selectedCategory,
+  categoryChips = [],
   onCategoryChange,
   previewItems,
   totalItems,
@@ -39,6 +40,8 @@ export default function FoodBrowsePreviewSection({
         />
 
         <BrowseFilterBar
+          categoryChips={categoryChips}
+          onClearCategories={() => onCategoryChange(null)}
           dietaryOptions={dietaryOptions}
           onControlInteract={() => setShowMorePanel(false)}
           onApply={() => {

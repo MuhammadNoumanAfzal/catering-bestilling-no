@@ -67,13 +67,13 @@ export async function fetchCheckoutAutofillProfile() {
   return mapCurrentUserToCheckoutProfile(response.me);
 }
 
-export async function fetchAvailableDeliverySlots({ vendorId, date }) {
+export async function fetchAvailableDeliverySlots({ vendorId, date, productIds }) {
   if (!vendorId || !date) return [];
 
   try {
     const response = await graphqlRequest({
       query: GET_AVAILABLE_DELIVERY_SLOTS_QUERY,
-      variables: { vendorId, date },
+      variables: { vendorId, date, ...(productIds?.length ? { productIds } : {}) },
       publicRequest: true,
     });
 

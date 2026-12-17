@@ -15,6 +15,8 @@ export const FETCH_PRODUCT_QUERY = `
       pricingType
       averageRating
       minimumGuests
+      minLeadTimeDays
+      minLeadTimeHours
       availableDays
       isAvailabilityWindowEnabled
       availableFrom

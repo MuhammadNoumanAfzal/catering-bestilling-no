@@ -44,6 +44,7 @@ import { usePostalCodePrompt } from "../../location/PostalCodePromptContext";
 import { fetchAvailableDeliverySlots } from "../../checkOut/api";
 import { hasBookableSlot } from "../../vendor/services/bookingAvailability";
 import { validateOrderSummaryBasics } from "../../order/utils/orderFlowValidation";
+import { applyAdvanceNotice } from "../../vendor/services/advanceNotice.js";
 
 function resolveDeliverySlotsForDate(liveSlots) {
   return liveSlots;
@@ -101,6 +102,8 @@ export default function MenuDetailsPage() {
   const lastSlotAuthPromptKeyRef = useRef("");
   const { isSaved, toggle: toggleSavedState } = useSavedVendorStatus(vendor);
   const minimumPersons = menuItem?.serves ?? 1;
+  const bookingProducts = useMemo(() => [...(orderSummary?.items || []).filter(item => item.productId), ...(menuItem ? [menuItem] : [])], [orderSummary?.items, menuItem]);
+  const bookingProductIds = JSON.stringify([...new Set(bookingProducts.map(item => item.productId || item.id).filter(Boolean).map(String))]);
   const isStandalone = menuItem?.addOnType === "INDEPENDENT";
   useEffect(()=>{
     if(status !== "succeeded" || !vendor || !menuItem || String(menuItem.id)!==String(itemId))return;
@@ -235,11 +238,12 @@ export default function MenuDetailsPage() {
         const nextSlots = await fetchAvailableDeliverySlots({
           vendorId,
           date,
+          productIds: JSON.parse(bookingProductIds),
         });
         let latestVendor = null;
         let didRefreshVendor = false;
 
-        const filteredLiveSlots = resolveDeliverySlotsForDate(nextSlots, vendor, date);
+        const filteredLiveSlots = applyAdvanceNotice(resolveDeliverySlotsForDate(nextSlots, vendor, date), date, [vendor], bookingProducts);
 
         if (filteredLiveSlots.length === 0 && vendorSlug) {
           try {
@@ -254,7 +258,7 @@ export default function MenuDetailsPage() {
         const slotVendor = latestVendor || vendor;
         const refreshedFilteredLiveSlots =
           latestVendor && filteredLiveSlots.length === 0
-            ? resolveDeliverySlotsForDate(nextSlots, latestVendor, date)
+            ? applyAdvanceNotice(resolveDeliverySlotsForDate(nextSlots, latestVendor, date), date, [latestVendor], bookingProducts)
             : filteredLiveSlots;
         const resolvedSlots = refreshedFilteredLiveSlots;
 
@@ -336,6 +340,7 @@ export default function MenuDetailsPage() {
     orderSummary?.deliveryTime,
     vendor?.id,
     vendorSlug,
+    bookingProductIds,
   ]);
 
   const addOnItems = useMemo(() => {
@@ -556,11 +561,12 @@ export default function MenuDetailsPage() {
     {
       let slots;
       try {
-        slots = await fetchAvailableDeliverySlots({ vendorId: vendor.id, date: orderSummary.deliveryDate });
+        slots = await fetchAvailableDeliverySlots({ vendorId: vendor.id, date: orderSummary.deliveryDate, productIds: JSON.parse(bookingProductIds) });
       } catch {
         await showAuthErrorAlert(t("checkout.slotUnavailableMessage"), t("checkout.slotUnavailableTitle"));
         return;
       }
+      slots = applyAdvanceNotice(slots, orderSummary.deliveryDate, [vendor], bookingProducts);
       if (!hasBookableSlot(slots, orderSummary.deliveryTime)) {
         setDeliverySlots(slots);
         setOrderSummary((current) => ({ ...current, deliveryTime: "" }));
@@ -602,6 +608,8 @@ export default function MenuDetailsPage() {
     const summaryItem = {
       id: `${menuItem.id}-${Date.now()}`,
       productId: menuItem.id,
+      minLeadTimeDays: menuItem.minLeadTimeDays,
+      minLeadTimeHours: menuItem.minLeadTimeHours,
       addOnType: menuItem.addOnType,
       minimumGuests: minimumPersons,
       ...(isStandalone ? { personCount: Math.max(minimumPersons, Number(standalonePersonCount) || 1) } : {}),
@@ -751,6 +759,7 @@ export default function MenuDetailsPage() {
                 isAddingToCart={isAddingToCart}
                 isVendorAvailable={isOrderableForSelection}
                 vendor={vendor}
+                bookingProducts={bookingProducts}
                 orderSummary={isStandalone ? { ...orderSummary, personCount: standalonePersonCount } : orderSummary}
                 vendorNote={vendorNote}
                 deliverySlots={deliverySlots}
