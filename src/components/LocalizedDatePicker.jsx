@@ -7,14 +7,14 @@ function isoDate(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-export default function LocalizedDatePicker({ value, onChange, min, max, label = "Velg dato", className = "", bookingVendors = [] }) {
+export default function LocalizedDatePicker({ value, onChange, min, max, label = "Velg dato", className = "", bookingVendors = [], requireKnownAvailability = false }) {
   const { i18n } = useTranslation();
   const locale = i18n.language?.startsWith("no") ? "nb-NO" : "en-GB";
   const selected = value ? new Date(`${value}T00:00:00`) : null;
   const [isOpen, setIsOpen] = useState(false);
   const [visible, setVisible] = useState(() => selected || new Date());
   const bookingDates = useBookingCalendar(bookingVendors, visible, isOpen);
-  const isDateAllowed = (date) => (!min || date >= min) && (!max || date <= max) && (!bookingVendors.length || bookingDates[date] !== false);
+  const isDateAllowed = (date) => (!min || date >= min) && (!max || date <= max) && (!bookingVendors.length || (requireKnownAvailability ? bookingDates[date] === true : bookingDates[date] !== false));
   const year = visible.getFullYear();
   const month = visible.getMonth();
   const offset = (new Date(year, month, 1).getDay() + 6) % 7;

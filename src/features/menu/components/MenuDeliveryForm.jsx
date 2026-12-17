@@ -2,8 +2,8 @@ import PreferredTimePicker from "../../../components/shared/PreferredTimePicker"
 import { useBookingCalendar } from "../../vendor/hooks/useBookingCalendar";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { getTodayDateValue } from "../../order/utils/orderFlowValidation";
 import { formatTimeTo24Hour } from "../../../components/shared/navbar/navbarDateUtils";
+import { getAdvanceNotice } from "../../vendor/services/advanceNotice.js";
 
 function getSlotStatusTone(slot) {
   if (slot.isFullyBooked) {
@@ -44,6 +44,7 @@ export default function MenuDeliveryForm({
   offerAction,
   minimumPersons = 1,
   vendor,
+  bookingProducts = [],
   isVendorAvailable = true,
   isInCart = false,
   isAddingToCart = false,
@@ -74,7 +75,8 @@ export default function MenuDeliveryForm({
       : new Date();
     return new Date(selected.getFullYear(), selected.getMonth(), 1);
   });
-  const bookingDates = useBookingCalendar([vendor], calendarMonth, isCalendarOpen);
+  const notice = getAdvanceNotice([vendor], bookingProducts);
+  const bookingDates = useBookingCalendar([{ ...vendor, bookingProducts }], calendarMonth, isCalendarOpen);
   const hasSlots = deliverySlots.length > 0;
   const selectedTime = orderSummary.deliveryTime || "";
   const personCount = Math.max(minimumPersons, Number(orderSummary.personCount) || minimumPersons);
@@ -166,8 +168,8 @@ export default function MenuDeliveryForm({
       const isCurrentMonth = date.getMonth() === calendarMonth.getMonth();
       const isAvailable =
         isCurrentMonth &&
-        bookingDates[value] !== false &&
-        value >= getTodayDateValue();
+        bookingDates[value] === true &&
+        value >= notice.minDate;
 
       return { date, value, isCurrentMonth, isAvailable };
     },
@@ -185,6 +187,7 @@ export default function MenuDeliveryForm({
         <p className="mt-1 max-w-2xl text-[12px] leading-5 text-[#6b5d53]">
           {t("menu.bookingIntro")}
         </p>
+        {(notice.days > 0 || notice.hours > 0) && <p className="mt-1 text-[12px] text-[#6b5d53]">{[notice.days > 0 && t("advanceNotice.days", { count: notice.days }), notice.hours > 0 && t("advanceNotice.hours", { count: notice.hours })].filter(Boolean).join(" ")}</p>}
       </div>
 
       <div className="p-3 sm:p-4">

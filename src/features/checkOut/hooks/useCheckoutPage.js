@@ -45,6 +45,8 @@ import {
   VALID_CHECKOUT_TYPES,
 } from "../constants/checkoutForm";
 import { validateCheckoutForm } from "../../order/utils/orderFlowValidation";
+import { applyAdvanceNotice, intersectAvailableSlots } from "../../vendor/services/advanceNotice.js";
+import { hasBookableSlot } from "../../vendor/services/bookingAvailability.js";
 
 function collectAvailabilityMessages(availability) {
   if (!availability || availability.isValid !== false) {
@@ -675,7 +677,8 @@ export function useCheckoutPage() {
     });
   }, [hasItems, requiredMinimumPersonCount, totalPersonCount]);
 
-  // Fetch live delivery slots when date or cart vendors change
+  const availabilityCartKey = JSON.stringify(carts.map(cart => ({ vendorId: cart.vendor?.id, notice: cart.vendor?.minimumOrderNoticeHours ?? cart.vendor?.deliverySettings?.minimumOrderNoticeHours, productIds: (cart.orderSummary?.items || []).map(item => item.productId).filter(Boolean).map(String), products: (cart.orderSummary?.items || []).map(item => ({ minLeadTimeHours: item.minLeadTimeHours, minLeadTimeDays: item.minLeadTimeDays })) })));
+  // Fetch live delivery slots when date or cart vendors and products change.
   useEffect(() => {
     const date = formState.date;
     if (!date || !carts.length) {
@@ -688,15 +691,10 @@ export function useCheckoutPage() {
     async function loadSlots() {
       setIsLoadingSlots(true);
       try {
-        // Fetch slots for the first cart's vendor (all carts share same date/time)
-        const primaryVendorId = carts[0]?.vendor?.id;
-        if (!primaryVendorId) return;
-
-        const slots = await fetchAvailableDeliverySlots({
-          vendorId: primaryVendorId,
-          date,
-        });
-        const resolvedSlots = slots;
+        const groups = JSON.parse(availabilityCartKey);
+        if (groups.some(group => !group.vendorId)) throw new Error("Missing vendor");
+        const slots = await Promise.all(groups.map(group => fetchAvailableDeliverySlots({ vendorId: group.vendorId, date, productIds: group.productIds })));
+        const resolvedSlots = applyAdvanceNotice(intersectAvailableSlots(slots), date, carts.map(cart => cart.vendor), carts.flatMap(cart => cart.orderSummary.items));
 
         if (!isCancelled) {
           setDeliverySlots(resolvedSlots);
@@ -724,7 +722,7 @@ export function useCheckoutPage() {
     loadSlots();
     return () => { isCancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formState.date, carts.length]);
+  }, [formState.date, availabilityCartKey]);
 
   useEffect(() => {
     if (!formState.invoiceSameAsDelivery) {
@@ -1023,6 +1021,13 @@ export function useCheckoutPage() {
         message,
         i18n.t("checkout.selectedSlotUnavailableTitle"),
       );
+      return;
+    }
+
+    if (isLoadingSlots || !hasBookableSlot(deliverySlots, formState.time)) {
+      const message = i18n.t("checkout.slotUnavailableMessage");
+      setCheckoutErrorMessage(message);
+      await showAuthErrorAlert(message, i18n.t("checkout.slotUnavailableTitle"));
       return;
     }
 

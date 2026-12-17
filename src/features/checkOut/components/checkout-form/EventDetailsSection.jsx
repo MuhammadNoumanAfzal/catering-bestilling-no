@@ -1,7 +1,7 @@
 import CheckoutField from "./CheckoutField";
 import CheckoutSection from "./CheckoutSection";
 import { CHECKOUT_PLACEHOLDERS } from "../../constants/checkoutForm";
-import { getTodayDateValue } from "../../../order/utils/orderFlowValidation";
+import { getAdvanceNotice } from "../../../vendor/services/advanceNotice.js";
 import { formatTimeTo24Hour } from "../../../../components/shared/navbar/navbarDateUtils";
 import PreferredTimePicker from "../../../../components/shared/PreferredTimePicker";
 import LocalizedDatePicker from "../../../../components/LocalizedDatePicker";
@@ -28,6 +28,7 @@ export default function EventDetailsSection({
   showMenuGuestCount = true,
 }) {
   const { t } = useTranslation();
+  const notice = getAdvanceNotice(vendors, vendors.flatMap(vendor => vendor.bookingProducts || []));
   const minimumCount = Math.max(1, Number(minimumPersonCount) || 1);
   const personCount = Math.max(minimumCount, Number(formState.personCount) || minimumCount);
   const [personCountDraft, setPersonCountDraft] = useState(String(personCount));
@@ -122,7 +123,8 @@ export default function EventDetailsSection({
             className="w-full"
             bookingVendors={vendors}
             label={t("menu.date")}
-            min={getTodayDateValue()}
+            min={notice.minDate}
+            requireKnownAvailability
             onChange={(nextDate) => {
               if (onDateChange) {
                 onDateChange(nextDate);
@@ -134,6 +136,7 @@ export default function EventDetailsSection({
             }}
             value={formState.date}
           />
+          {(notice.days > 0 || notice.hours > 0) && <p className="mt-1 text-xs text-[#6b5d53]">{[notice.days > 0 && t("advanceNotice.days", { count: notice.days }), notice.hours > 0 && t("advanceNotice.hours", { count: notice.hours })].filter(Boolean).join(" ")}</p>}
         </div>
 
         {showMenuGuestCount && <div>

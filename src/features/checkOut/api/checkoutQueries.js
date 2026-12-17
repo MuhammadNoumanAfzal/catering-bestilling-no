@@ -25,8 +25,8 @@ export const GET_CURRENT_USER_DETAILS_QUERY = `
 `;
 
 export const GET_AVAILABLE_DELIVERY_SLOTS_QUERY = `
-  query GetAvailableDeliverySlots($vendorId: ID!, $date: String!) {
-    availableDeliverySlots(vendorId: $vendorId, date: $date) {
+  query GetAvailableDeliverySlots($vendorId: ID!, $date: String!, $productIds: [ID!]) {
+    availableDeliverySlots(vendorId: $vendorId, date: $date, productIds: $productIds) {
       start
       end
       isFullyBooked

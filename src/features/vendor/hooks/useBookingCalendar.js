@@ -3,6 +3,7 @@ import { useAuth } from "../../auth";
 import { fetchAvailableDeliverySlots } from "../../checkOut/api";
 import { hasBookableSlot } from "../services/bookingAvailability";
 import { getTodayDateValue } from "../../order/utils/orderFlowValidation";
+import { applyAdvanceNotice, getAdvanceNotice } from "../services/advanceNotice.js";
 
 export function useBookingCalendar(vendors, month, enabled) {
   const { isLoggedIn } = useAuth();
@@ -11,6 +12,7 @@ export function useBookingCalendar(vendors, month, enabled) {
   const key = JSON.stringify((vendors || []).filter(Boolean).map((vendor) => ({
     id: vendor.id, availability: vendor.availability,
     minimumOrderNoticeHours: vendor.minimumOrderNoticeHours, specialClosures: vendor.specialClosures,
+    deliverySettings: vendor.deliverySettings, bookingProducts: vendor.bookingProducts,
   })));
   const [availability, setAvailability] = useState({ key: "", dates: {} });
   const requestKey = `${key}:${year}-${monthIndex}:${isLoggedIn}`;
@@ -30,8 +32,10 @@ export function useBookingCalendar(vendors, month, enabled) {
         for (const vendor of bookingVendors) {
           if (available === false || cancelled) break;
           try {
-            const slots = await fetchAvailableDeliverySlots({ vendorId: vendor.id, date });
-            if (!hasBookableSlot(slots)) available = false;
+            if (date < getAdvanceNotice([vendor], vendor.bookingProducts || []).minDate) { available = false; break; }
+            const productIds = (vendor.bookingProducts || []).map(p => p.productId || p.id).filter(Boolean).map(String);
+            const slots = await fetchAvailableDeliverySlots({ vendorId: vendor.id, date, productIds });
+            if (!hasBookableSlot(applyAdvanceNotice(slots, date, [vendor], vendor.bookingProducts || []))) available = false;
           } catch {
             // Unknown capacity permits date inspection, never slot booking.
             available = undefined;

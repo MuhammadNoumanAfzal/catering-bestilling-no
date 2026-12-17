@@ -112,6 +112,7 @@ export default function BrowseCatalogView({
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete("foodTypes");
     nextParams.delete("occasions");
+    nextParams.delete("page");
     const categoryValue = getCategoryParamValue(nextCategory);
 
     if (categoryValue) {
@@ -218,6 +219,12 @@ export default function BrowseCatalogView({
   const activeCategoryLabel = Array.isArray(selectedCategory)
     ? selectedCategory.map(resolveCategoryLabel).join(", ")
     : resolveCategoryLabel(formatCategoryLabel(selectedCategory));
+  const selectedCategories = Array.isArray(selectedCategory) ? selectedCategory : selectedCategory ? [selectedCategory] : [];
+  const categoryChips = selectedCategories.map(value => ({
+    id: `category-${value}`,
+    label: resolveCategoryLabel(value),
+    onRemove: () => handleCategoryChange(selectedCategories.filter(item => item !== value)),
+  }));
 
   if (isLoading) {
     return <BrowsePageLoader />;
@@ -250,6 +257,8 @@ export default function BrowseCatalogView({
           onCategoryChange={handleCategoryChange}
         />
         <BrowseFilterBar
+          categoryChips={categoryChips}
+          onClearCategories={() => handleCategoryChange(null)}
           dietaryOptions={dietaryOptions}
           onApply={() => setCurrentPage(1)}
           resultsAnchorId="browse-results"

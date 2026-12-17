@@ -323,6 +323,12 @@ export default function HomePage() {
     return values.map(value => [...foodTypeCategories, ...occasionCategories].find(item => item.value === value || item.slug === value)?.name || buildActiveCategoryLabel(value)).join(", ");
   }, [foodTypeCategories, occasionCategories, normalizedCategoryFilter]);
 
+  const selectedCategoryChips = (Array.isArray(normalizedCategoryFilter) ? normalizedCategoryFilter : normalizedCategoryFilter ? [normalizedCategoryFilter] : []).map(value => ({
+    id: `category-${value}`,
+    label: [...foodTypeCategories, ...occasionCategories].find(item => item.value === value || item.slug === value)?.name || buildActiveCategoryLabel(value),
+    onRemove: () => setSelectedCategory((Array.isArray(normalizedCategoryFilter) ? normalizedCategoryFilter : [normalizedCategoryFilter]).filter(item => item !== value)),
+  }));
+
   const previewCategories = useMemo(() => {
 return [
       ...(browseMode === "occasion" ? occasionCategories : foodTypeCategories).slice(0, 8),
@@ -520,7 +526,7 @@ return [
         hasValidPostalCode={hasValidPostalCode}
         onSearch={handleHomeSearch}
         searchValidationMessage={searchValidationMessage}
-        selectedCategoryLabel={activeCategoryLabel}
+        selectedCategoryChips={selectedCategoryChips}
       />
       <FoodBrowsePreviewSection
         browseMode={browseMode}
@@ -529,6 +535,7 @@ return [
         dietaryOptions={dietaryOptions}
         moreOptions={previewMoreOptions}
         selectedCategory={selectedCategory}
+        categoryChips={selectedCategoryChips}
         onCategoryChange={setSelectedCategory}
         previewItems={previewMenuItems}
         totalItems={filteredMenuItems.length}

@@ -10,11 +10,11 @@ export function deliveryLabel(value, text) {
   const p = parts(date, text, {weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'Europe/Oslo'});
   return p.weekday+' '+p.day+' '+p.month+' '+p.year;
 }
-export function dateTime(value, text) {
+export function dateTime(value, text, { showTimezone = true } = {}) {
   const raw=String(value||'');
   const timestamp=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(raw)&&!/(Z|[+-]\d{2}:?\d{2})$/i.test(raw)?raw+'Z':raw;
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return '\u2014';
   const p=parts(date,text,{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Europe/Oslo'});
-  return p.weekday+' '+p.day+' '+p.month+' '+p.year+', '+p.hour+':'+p.minute+' '+text('(Norway time)','(norsk tid)');
+  return p.weekday+' '+p.day+' '+p.month+' '+p.year+', '+p.hour+':'+p.minute+(showTimezone ? ' '+text('(Norway time)','(norsk tid)') : '');
 }
