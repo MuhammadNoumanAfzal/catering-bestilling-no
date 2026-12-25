@@ -483,6 +483,7 @@ export function useCheckoutPage() {
               id: item.id,
               productId: item.productId,
               quantity: item.quantity,
+              personCount: item.personCount,
               selectedOptions: item.selectedOptions,
               specialInstructions: item.specialInstructions,
             })),

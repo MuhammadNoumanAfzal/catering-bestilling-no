@@ -57,24 +57,19 @@ export default function CheckoutSummaryPanel({
           </div>
           <div className="mt-4 rounded-[14px] border border-[#f1d5c2] bg-[#fff7f1] px-4 py-3.5 text-[#14100d]">
             <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#c45f2b]">
-                  {t("checkout.totalToPay")}
-                </p>
-                <p className="mt-1 text-[12px] font-medium text-[#3a3029]">
-                  {t("checkout.vatIncluded", { defaultValue: "VAT included" })}:{" "}
-                  <span className="font-semibold tabular-nums text-[#14100d]">
-                    {formatCurrency(includedVat)}
-                  </span>
-                </p>
-              </div>
-
-              <div className="shrink-0 text-right">
-                <span className="summary-grand-total block whitespace-nowrap text-[24px] font-extrabold leading-none tracking-[-0.02em] tabular-nums text-[#14100d]">
-                  {formatCurrency(grandTotal)}
-                </span>
-              </div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#c45f2b]">
+                {t("checkout.totalToPay")}
+              </p>
+              <span className="summary-grand-total shrink-0 whitespace-nowrap text-[24px] font-extrabold leading-none tracking-[-0.02em] tabular-nums text-[#14100d]">
+                {formatCurrency(grandTotal)}
+              </span>
             </div>
+            <p className="mt-1.5 whitespace-nowrap text-[12px] font-medium text-[#3a3029]">
+              {t("checkout.vatIncluded", { defaultValue: "VAT included" })}:{" "}
+              <span className="whitespace-nowrap font-semibold tabular-nums text-[#14100d]">
+                {formatCurrency(includedVat)}
+              </span>
+            </p>
           </div>
 
           <div className="mt-3 border-t border-[#eee7e0] pt-3">
