@@ -184,6 +184,8 @@ function mapVendorNode(node) {
     pickupAddress,
     pickupInstructions,
     minimumOrderNoticeHours: Number(node?.deliverySettings?.minimumOrderNoticeHours ?? 0) || 0,
+    acceptsOfferRequests: Boolean(node?.acceptsOfferRequests),
+    minimumOfferAmount: Number.parseFloat(node?.minimumOfferAmount || 0) || 0,
     specialClosures: (node?.specialClosures?.edges || [])
       .map((edge) => edge?.node)
       .filter(Boolean),
@@ -191,18 +193,18 @@ function mapVendorNode(node) {
       freeDeliveryOver !== "" && freeDeliveryOver != null
         ? Number.parseFloat(freeDeliveryOver || 0).toFixed(0)
         : "",
-    primaryPostalCode: `${node?.postCode ?? ""}`.trim(),
+    primaryPostalCode: /^\d{1,4}$/.test(`${node?.postCode ?? ""}`.trim()) ? `${node?.postCode ?? ""}`.trim().padStart(4, "0") : `${node?.postCode ?? ""}`.trim(),
     postalCoverageLoaded: Array.isArray(node?.serviceAreas),
     serviceAreas: (node?.serviceAreas || [])
       .filter((area) => area?.isActive)
       .map((area) => ({
         id: area.id || `${area.postCode}`,
         name: area.name || "",
-        postCode: `${area?.postCode ?? ""}`.trim(),
+        postCode: /^\d{1,4}$/.test(`${area?.postCode ?? ""}`.trim()) ? `${area?.postCode ?? ""}`.trim().padStart(4, "0") : `${area?.postCode ?? ""}`.trim(),
       })),
     servicePostalCodes: (node?.serviceAreas || [])
       .filter((area) => area?.isActive)
-      .map((area) => `${area?.postCode ?? ""}`.trim())
+      .map((area) => { const pc = `${area?.postCode ?? ""}`.trim(); return /^\d{1,4}$/.test(pc) ? pc.padStart(4, "0") : pc; })
       .filter(Boolean),
     availability: {
       delivery: {

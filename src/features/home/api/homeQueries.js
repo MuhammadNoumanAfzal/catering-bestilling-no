@@ -6,7 +6,9 @@ export const FETCH_HOME_DATA_QUERY = `
   allVendors: vendors(postCode: $postCode, areaName: $areaName) { edges { node {
    id name slug isPopular isFeatured status isActive applicationStatus
    isPubliclyVisible hasPublicActiveMenus publicActiveMenuCount postCode rating
+   acceptsOfferRequests minimumOfferAmount
    discountPercentage logoUrl coverPhotoUrl categoryTags reviewsCount
+   serviceAreas { id name postCode isActive }
    foodTypes { id name slug } occasions { id name slug }
    businessSettings { businessAddress businessHours { id day enabled openTime closeTime } }
    menuCategories { id vendorProducts { id priceWithTax pricingType menuStatus productType ${standaloneProductFields} } }
