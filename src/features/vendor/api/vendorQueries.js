@@ -14,6 +14,8 @@ export const FETCH_VENDORS_QUERY = `
           isPubliclyVisible
           hasPublicActiveMenus
           publicActiveMenuCount
+      acceptsOfferRequests
+      minimumOfferAmount
           acceptsOfferRequests
           minimumOfferAmount
           rating
@@ -129,6 +131,8 @@ export const FETCH_VENDOR_BY_SLUG_QUERY = `
       isPubliclyVisible
       hasPublicActiveMenus
       publicActiveMenuCount
+      acceptsOfferRequests
+      minimumOfferAmount
       rating
       reviewsCount
       canReview @include(if: $includeReviewPermissions)
