@@ -191,7 +191,7 @@ export default function VendorInvoiceDetailsPage() {
         <dl className="ml-auto mt-5 w-full max-w-[300px] space-y-2.5 rounded-[14px] border border-[#f0e2d6] bg-[#fffaf6] p-4 text-sm">
           <div className="flex justify-between gap-4"><dt className="font-bold text-[#1f1711]">{label("deliveryFee")}</dt><dd className="font-medium tabular-nums text-[#3f342d]">{invoice.deliveryFee}</dd></div>
           <div className="flex justify-between gap-4"><dt className="font-bold text-[#1f1711]">{label("tip")}</dt><dd className="font-medium tabular-nums text-[#3f342d]">{invoice.tipAmount}</dd></div>
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-[#ebd9cc] pt-3"><dt className="font-bold text-[#2d241e]">{label("total")}</dt><dd className="text-[22px] font-extrabold tabular-nums text-[#cf6e38]">{invoice.totalAmount}</dd></div>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-[#ebd9cc] pt-3"><dt className="font-bold text-[#1f1711]">{/^(nb|no|nn)/i.test(i18n.resolvedLanguage || i18n.language || "") ? "Totalt (inkl. MVA)" : "Total (incl. VAT)"}</dt><dd className="text-[22px] font-extrabold tabular-nums text-[#cf6e38]">{invoice.totalAmount}</dd></div>
         </dl>
       </section>
 
