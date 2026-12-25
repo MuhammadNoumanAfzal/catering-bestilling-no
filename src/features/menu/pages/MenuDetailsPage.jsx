@@ -679,7 +679,7 @@ export default function MenuDetailsPage() {
     }));
   };
 
-  const showAvailabilityPopup = Boolean(orderSummary.deliveryDate) &&
+  const showAvailabilityPopup = Boolean(orderSummary.deliveryDate && orderSummary.deliveryTime) &&
     !isLoadingSlots && !slotAccessState.message && !vendorAvailableForSelection;
   const availableRestaurants = getAvailableVendorsForSlot(
     vendorOptions,

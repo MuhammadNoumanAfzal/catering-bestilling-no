@@ -55,25 +55,24 @@ export default function CheckoutSummaryPanel({
               />
             ))}
           </div>
-          <div className="mt-3 rounded-[10px] border border-[#d9ead7] bg-[#f6fff5] px-3 py-2.5 text-[#1d1d1d]">
-            <div className="flex flex-col gap-3">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#2f7a3e]">
+          <div className="mt-4 rounded-[14px] border border-[#f1d5c2] bg-[#fff7f1] px-4 py-3.5 text-[#14100d]">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#c45f2b]">
                   {t("checkout.totalToPay")}
                 </p>
-                <p className="mt-0.5 text-[11px] leading-4 text-[#5b6f58]">
-                  {t("checkout.finalAmountShown")}
+                <p className="mt-1 text-[12px] font-medium text-[#3a3029]">
+                  {t("checkout.vatIncluded", { defaultValue: "VAT included" })}:{" "}
+                  <span className="font-semibold tabular-nums text-[#14100d]">
+                    {formatCurrency(includedVat)}
+                  </span>
                 </p>
               </div>
 
-              <div className="w-full text-right">
-                <span className="summary-grand-total block whitespace-nowrap text-[26px] font-bold leading-none tabular-nums">
+              <div className="shrink-0 text-right">
+                <span className="summary-grand-total block whitespace-nowrap text-[24px] font-extrabold leading-none tracking-[-0.02em] tabular-nums text-[#14100d]">
                   {formatCurrency(grandTotal)}
                 </span>
-                <p className="mt-1 text-[10px] font-semibold leading-4 text-[#2f7a3e]">
-                  {t("checkout.vatIncluded", { defaultValue: "VAT included" })}:{" "}
-                  <span className="inline-block whitespace-nowrap tabular-nums">{formatCurrency(includedVat)}</span>
-                </p>
               </div>
             </div>
           </div>

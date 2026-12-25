@@ -63,7 +63,7 @@ export default function OrderItemCard({
 
       {!item.isAddOn && (item.addOnType === "INDEPENDENT" || item.pricingType !== "fixed") && onStandaloneItemChange && (
         <StandaloneItemControls
-          item={{ ...item, personCount: item.personCount ?? personCount ?? item.minimumGuests ?? item.serves ?? 1 }}
+          item={{ ...item, personCount: item.personCount ?? item.minimumGuests ?? item.serves ?? personCount ?? 1 }}
           onChange={(changes) => onStandaloneItemChange(vendorSlug, item.id, changes)}
         />
       )}

@@ -19,5 +19,9 @@ export function getLineGuestCount(item, fallback) {
   if (Number.isFinite(ownCount) && ownCount > 0) {
     return Math.max(1, Math.trunc(ownCount));
   }
+  const minCount = Number(item?.minimumGuests ?? item?.serves);
+  if (!item?.isAddOn && item?.pricingType !== "fixed" && Number.isFinite(minCount) && minCount > 0) {
+    return Math.max(1, Math.trunc(minCount));
+  }
   return Math.max(1, Number(fallback) || 1);
 }

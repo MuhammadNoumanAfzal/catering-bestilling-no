@@ -200,7 +200,7 @@ export default function VendorOrderSidebar({
                   </div>
                   {!item.isAddOn && (item.addOnType === "INDEPENDENT" || item.pricingType !== "fixed") && onStandaloneItemChange && (
                     <StandaloneItemControls
-                      item={{ ...item, personCount: item.personCount ?? orderSummary.personCount ?? item.minimumGuests ?? item.serves ?? 1 }}
+                      item={{ ...item, personCount: item.personCount ?? item.minimumGuests ?? item.serves ?? orderSummary.personCount ?? 1 }}
                       onChange={(changes) => onStandaloneItemChange(item.id, changes)}
                     />
                   )}
