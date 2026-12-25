@@ -59,6 +59,8 @@ export const FETCH_PRODUCT_QUERY = `
         status
         applicationStatus
         isPubliclyVisible
+        acceptsOfferRequests
+        minimumOfferAmount
         slug
         name
         logoUrl
