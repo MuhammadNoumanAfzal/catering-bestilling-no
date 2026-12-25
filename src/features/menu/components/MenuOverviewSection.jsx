@@ -1,7 +1,9 @@
 import RichDescription from "../../../components/shared/RichDescription";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { formatMoney } from "../../pricing/formatMoney.js";
 import {
+  FiArrowUpRight,
   FiClock,
   FiMapPin,
   FiStar,
@@ -143,6 +145,9 @@ function TimingPanel({ entries }) {
 
 export default function MenuOverviewSection({ vendor, menuItem }) {
   const { t, i18n } = useTranslation();
+  const [logoFailed, setLogoFailed] = useState(false);
+  const vendorLogo = !logoFailed ? (vendor?.logo || vendor?.logoUrl || "") : "";
+  const vendorPath = vendor?.slug ? `/vendor/${encodeURIComponent(vendor.slug)}` : null;
   const rawPriceLabel = menuItem.modal?.priceLabel ?? menuItem?.pricingType ?? "per-person";
   const unitPrice = Number(
     menuItem.modal?.unitPrice ?? menuItem.modal?.pricePerPerson ?? menuItem.price ?? 0,
@@ -185,10 +190,47 @@ const formattedUnitPrice = formatMoney(unitPrice);
               {menuItem.modal.heading}
             </h1>
 
-            <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-[12px] font-semibold text-[#111111] shadow-[0_8px_16px_rgba(39,24,13,0.05)]">
-              <LiaBicycleSolid className="text-[15px] text-[#cf6e38]" />
-              <span>{vendor.name}</span>
-            </div>
+            {vendorPath ? (
+              <Link
+                to={vendorPath}
+                className="group mt-3 inline-flex cursor-pointer items-center gap-3 rounded-2xl border border-[#ead9cd] bg-white px-3.5 py-2 shadow-[0_8px_18px_rgba(39,24,13,0.06)] transition hover:-translate-y-0.5 hover:border-[#cf6e38] hover:shadow-[0_12px_24px_rgba(207,110,56,0.14)]"
+              >
+                {vendorLogo ? (
+                  <img
+                    src={vendorLogo}
+                    alt={vendor.name}
+                    onError={() => setLogoFailed(true)}
+                    className="h-10 w-auto max-w-[130px] shrink-0 object-contain"
+                  />
+                ) : (
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#fff1e8] text-[#cf6e38]">
+                    <LiaBicycleSolid className="text-[20px]" />
+                  </span>
+                )}
+                <span className="text-[16px] font-bold tracking-[-0.02em] text-[#17120f] transition group-hover:text-[#cf6e38] sm:text-[18px]">
+                  {vendor.name}
+                </span>
+                <FiArrowUpRight className="ml-0.5 text-[16px] text-[#9b8272] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#cf6e38]" />
+              </Link>
+            ) : (
+              <div className="mt-3 inline-flex items-center gap-3 rounded-2xl border border-[#ead9cd] bg-white px-3.5 py-2 shadow-[0_8px_18px_rgba(39,24,13,0.06)]">
+                {vendorLogo ? (
+                  <img
+                    src={vendorLogo}
+                    alt={vendor.name}
+                    onError={() => setLogoFailed(true)}
+                    className="h-10 w-auto max-w-[130px] shrink-0 object-contain"
+                  />
+                ) : (
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#fff1e8] text-[#cf6e38]">
+                    <LiaBicycleSolid className="text-[20px]" />
+                  </span>
+                )}
+                <span className="text-[16px] font-bold tracking-[-0.02em] text-[#17120f] sm:text-[18px]">
+                  {vendor.name}
+                </span>
+              </div>
+            )}
 
             
           </div>
