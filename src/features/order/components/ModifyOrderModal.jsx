@@ -279,8 +279,8 @@ export default function ModifyOrderModal({
   const deliverySlots = useMemo(() => {
     const available = liveSlots.filter((slot) => !slot.isFullyBooked && slot.remainingCapacity > 0);
     if (formState.date === initialValue?.date) return available;
-    return applyAdvanceNotice(available, formState.date, advanceNotice).filter((slot) => !slot.isFullyBooked);
-  }, [liveSlots, formState.date, initialValue?.date, advanceNotice]);
+    return applyAdvanceNotice(available, formState.date, vendorProfile ? [vendorProfile] : [], bookingProducts).filter((slot) => !slot.isFullyBooked);
+  }, [liveSlots, formState.date, initialValue?.date, vendorProfile, bookingProducts]);
   const scheduleAvailable = unchangedSchedule || (!slotsLoading && !slotsError && deliverySlots.some((slot) => normalizedTime >= slot.start && normalizedTime < slot.end));
   const selectedDeliverySlot = useMemo(
     () =>
@@ -463,7 +463,7 @@ export default function ModifyOrderModal({
       setValidationError(t("modifyOrder.minimumGuests", { count: minimumGuests, defaultValue: `Minimum ${minimumGuests} guests required.` }));
       return;
     }
-    if (!unchangedSchedule && advanceNotice.hours > 0 && !selectionMeetsAdvanceNotice(formState.date, normalizedTime, advanceNotice)) {
+    if (!unchangedSchedule && advanceNotice.hours > 0 && !selectionMeetsAdvanceNotice(formState.date, normalizedTime, vendorProfile ? [vendorProfile] : [], bookingProducts)) {
       const nb = /^(no|nb|nn)/i.test(i18n.language);
       setValidationError(
         nb
@@ -610,12 +610,14 @@ export default function ModifyOrderModal({
               </div>
               {advanceNotice.hours > 0 ? (() => {
                 const nb = /^(no|nb|nn)/i.test(i18n.language);
-                const parts = noticeLabelParts(advanceNotice);
+                const hours = advanceNotice.hours;
+                const days = Math.round((hours / 24) * 10) / 10;
+                const daysPart = hours >= 24 ? (nb ? ` (${days} ${days === 1 ? "dag" : "dager"})` : ` (${days} ${days === 1 ? "day" : "days"})`) : "";
                 return (
                   <p className="mt-1.5 text-[11px] leading-4 text-[#7c5c46]">
                     {nb
-                      ? `Denne leverandøren krever minst ${parts.hours} timer (${parts.days} ${parts.days === 1 ? "dag" : "dager"}) forhåndsvarsel.`
-                      : `This vendor requires at least ${parts.hours} hours (${parts.days} ${parts.days === 1 ? "day" : "days"}) advance notice.`}
+                      ? `Denne leverandøren krever minst ${hours} timer${daysPart} forhåndsvarsel.`
+                      : `This vendor requires at least ${hours} hours${daysPart} advance notice.`}
                   </p>
                 );
               })() : null}
