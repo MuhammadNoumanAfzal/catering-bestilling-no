@@ -16,10 +16,14 @@ export default function VendorCard(props) {
     discount,
     hasPublicActiveMenus,
     publicActiveMenuCount,
+    acceptsOfferRequests,
+    minimumOfferAmount,
   } = props;
   const navigate = useNavigate();
   const location = useLocation();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isNo = /^(no|nb|nn)/i.test(i18n.resolvedLanguage || i18n.language || "nb");
+  const minOfferNum = Number(minimumOfferAmount || 0);
   const { requirePostalCodeForMenu } = usePostalCodePrompt();
   const [displayImage, setDisplayImage] = useState(image || DEFAULT_VENDOR_IMAGE);
 
@@ -69,6 +73,18 @@ export default function VendorCard(props) {
       {discount ? (
         <div className="type-subpara mt-1.5 inline-flex items-center rounded-full bg-[#fff1eb] px-2 py-1 text-[#ff6a3d]">
           {discount}
+        </div>
+      ) : null}
+
+      {acceptsOfferRequests ? (
+        <div className="mt-1.5 mr-1.5 inline-flex items-center rounded-full border border-[#f2d6c4] bg-[#fff3eb] px-2.5 py-1 text-[11.5px] font-semibold text-[#c45f2b]">
+          {minOfferNum > 0
+            ? isNo
+              ? `Tar imot tilbud (min. ${Math.round(minOfferNum).toLocaleString("nb-NO")} kr)`
+              : `Accepts offers (min. ${Math.round(minOfferNum).toLocaleString("nb-NO")} kr)`
+            : isNo
+              ? "Tar imot tilbud"
+              : "Accepts offers"}
         </div>
       ) : null}
 
