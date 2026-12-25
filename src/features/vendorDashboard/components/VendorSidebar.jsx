@@ -1,5 +1,5 @@
 import { useOfferText } from '../../offers/offerText';
-import { NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { FiLogOut, FiTag } from "react-icons/fi";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../auth";
@@ -35,14 +35,18 @@ export default function VendorSidebar() {
 
   return (
     <aside className="hide-scrollbar flex w-full flex-col overflow-y-auto rounded-[28px] bg-[linear-gradient(180deg,#cb6432_0%,#c55b2d_100%)] px-3 py-3 text-white shadow-[0_18px_38px_rgba(146,62,26,0.22)] lg:h-screen lg:w-full lg:rounded-none lg:px-0 lg:py-0 lg:shadow-none">
-      <div className="flex items-center justify-center rounded-[24px] border border-white/20 bg-white/8 px-4 py-3 lg:mx-4 lg:mt-4 lg:block lg:rounded-[22px] lg:border-white/10 lg:bg-white/12 lg:px-4 lg:py-4 lg:shadow-[0_8px_24px_rgba(0,0,0,0.08)] lg:backdrop-blur-sm">
+      <Link
+        to="/"
+        aria-label={t("vendorPanel.logoAlt")}
+        className="flex cursor-pointer items-center justify-center rounded-[24px] border border-white/20 bg-white/8 px-4 py-3 transition hover:bg-white/15 lg:mx-4 lg:mt-4 lg:block lg:rounded-[22px] lg:border-white/10 lg:bg-white/12 lg:px-4 lg:py-4 lg:shadow-[0_8px_24px_rgba(0,0,0,0.08)] lg:backdrop-blur-sm lg:hover:bg-white/18"
+      >
         <img
           src="/home/whiteLogo.png"
           alt={t("vendorPanel.logoAlt")}
           className="h-12 w-auto object-contain sm:h-14 lg:h-auto lg:w-32"
         />
         <p className="hidden type-subpara mt-3 text-white/75 lg:block">{t("nav.clientDashboard")}</p>
-      </div>
+      </Link>
 
       <div className="mt-3 rounded-[22px] border border-white/15 bg-white/10 px-4 py-3 lg:hidden">
         <p className="text-sm font-semibold">{user?.name ?? t("vendorPanel.defaultUser")}</p>
