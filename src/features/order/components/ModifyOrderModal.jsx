@@ -25,6 +25,12 @@ import {
   isVendorClosedOnDate,
   isVendorDeliverySlotAvailable,
 } from "../../vendor/services/vendorAvailability";
+import {
+  applyAdvanceNotice,
+  getAdvanceNotice,
+  noticeLabelParts,
+  selectionMeetsAdvanceNotice,
+} from "../../vendor/services/advanceNotice.js";
 
 function formatDisplayDate(value, language) {
   if (!value) {
@@ -255,6 +261,10 @@ export default function ModifyOrderModal({
   const bookingProducts = useMemo(() => (pricingContext?.items || []).map(item => item.product).filter(product => product?.id), [pricingContext?.items]);
   const productIds = useMemo(() => [...new Set(bookingProducts.map(product => String(product.id)))], [bookingProducts]);
   const bookingVendor = useMemo(() => vendorProfile ? { ...vendorProfile, bookingProducts } : null, [vendorProfile, bookingProducts]);
+  const advanceNotice = useMemo(
+    () => getAdvanceNotice(vendorProfile ? [vendorProfile] : [], bookingProducts),
+    [vendorProfile, bookingProducts],
+  );
   const bookingDates = useBookingCalendar([bookingVendor], calendarMonth, isCalendarOpen);
   useEffect(() => {
     let active = true;
@@ -266,10 +276,11 @@ export default function ModifyOrderModal({
     }).catch(() => { if (active) setSlotsError(true); }).finally(() => { if (active) setSlotsLoading(false); });
     return () => { active = false; };
   }, [pricingContext?.vendor?.id, formState.date, productIds]);
-  const deliverySlots = useMemo(
-    () => liveSlots.filter((slot) => !slot.isFullyBooked && slot.remainingCapacity > 0),
-    [liveSlots],
-  );
+  const deliverySlots = useMemo(() => {
+    const available = liveSlots.filter((slot) => !slot.isFullyBooked && slot.remainingCapacity > 0);
+    if (formState.date === initialValue?.date) return available;
+    return applyAdvanceNotice(available, formState.date, advanceNotice).filter((slot) => !slot.isFullyBooked);
+  }, [liveSlots, formState.date, initialValue?.date, advanceNotice]);
   const scheduleAvailable = unchangedSchedule || (!slotsLoading && !slotsError && deliverySlots.some((slot) => normalizedTime >= slot.start && normalizedTime < slot.end));
   const selectedDeliverySlot = useMemo(
     () =>
@@ -290,16 +301,17 @@ export default function ModifyOrderModal({
         );
         const value = formatDateValue(date);
         const isCurrentMonth = date.getMonth() === calendarMonth.getMonth();
+        const minAllowedDate = advanceNotice.minDate || getTodayDateValue();
         const isAvailable =
           isCurrentMonth &&
-          value >= getTodayDateValue() &&
+          (value === initialValue?.date || value >= minAllowedDate) &&
           Boolean(vendorProfile) &&
           (value === initialValue?.date || bookingDates[value] === true) &&
           (value === initialValue?.date || getConfiguredDeliverySlotsForDate(vendorProfile, value).length > 0);
 
         return { date, value, isAvailable };
       }),
-    [calendarMonth, vendorProfile, bookingDates, initialValue?.date],
+    [calendarMonth, vendorProfile, bookingDates, initialValue?.date, advanceNotice.minDate],
   );
   const availabilityState = useMemo(() => {
     if (!vendorProfile) {
@@ -436,7 +448,8 @@ export default function ModifyOrderModal({
   };
 
   const handleDeliveryDateSelect = (date) => {
-    if (date !== initialValue?.date && (bookingDates[date] !== true || (vendorProfile && getConfiguredDeliverySlotsForDate(vendorProfile, date).length === 0))) {
+    const minAllowedDate = advanceNotice.minDate || getTodayDateValue();
+    if (date !== initialValue?.date && (date < minAllowedDate || bookingDates[date] !== true || (vendorProfile && getConfiguredDeliverySlotsForDate(vendorProfile, date).length === 0))) {
       return;
     }
 
@@ -448,6 +461,15 @@ export default function ModifyOrderModal({
   const handleSubmit = () => {
     if (!Number.isInteger(Number(formState.personCount)) || Number(formState.personCount) < minimumGuests) {
       setValidationError(t("modifyOrder.minimumGuests", { count: minimumGuests, defaultValue: `Minimum ${minimumGuests} guests required.` }));
+      return;
+    }
+    if (!unchangedSchedule && advanceNotice.hours > 0 && !selectionMeetsAdvanceNotice(formState.date, normalizedTime, advanceNotice)) {
+      const nb = /^(no|nb|nn)/i.test(i18n.language);
+      setValidationError(
+        nb
+          ? `Denne leverandøren krever minst ${advanceNotice.hours} timer forhåndsvarsel.`
+          : `Order requires at least ${advanceNotice.hours} hours of advance notice.`,
+      );
       return;
     }
     if (!scheduleAvailable) { setValidationError(t("checkout.slotUnavailableMessage")); return; }
@@ -586,6 +608,17 @@ export default function ModifyOrderModal({
                   </div>
                 ) : null}
               </div>
+              {advanceNotice.hours > 0 ? (() => {
+                const nb = /^(no|nb|nn)/i.test(i18n.language);
+                const parts = noticeLabelParts(advanceNotice);
+                return (
+                  <p className="mt-1.5 text-[11px] leading-4 text-[#7c5c46]">
+                    {nb
+                      ? `Denne leverandøren krever minst ${parts.hours} timer (${parts.days} ${parts.days === 1 ? "dag" : "dager"}) forhåndsvarsel.`
+                      : `This vendor requires at least ${parts.hours} hours (${parts.days} ${parts.days === 1 ? "day" : "days"}) advance notice.`}
+                  </p>
+                );
+              })() : null}
               {!vendorProfile ? (
                 <p className="mt-1 text-[11px] text-[#8b8177]">
                   {isVendorAvailabilityLoading

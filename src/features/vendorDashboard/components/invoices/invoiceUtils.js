@@ -63,8 +63,18 @@ export function getInvoiceStatusClasses(status) {
     return "border border-[#f2d7a8] bg-[#fff7e8] text-[#b57612]";
   }
 
-  if (normalizedStatus === "reported") {
+  if (
+    normalizedStatus === "reported" ||
+    normalizedStatus === "payment reported" ||
+    normalizedStatus === "reserved" ||
+    normalizedStatus === "payment reserved" ||
+    normalizedStatus === "authorized"
+  ) {
     return "border border-[#c7d9fd] bg-[#eef4ff] text-[#315fbc]";
+  }
+
+  if (normalizedStatus === "refunded") {
+    return "border border-[#dcd0f5] bg-[#f5f0ff] text-[#6b46c1]";
   }
 
   if (normalizedStatus === "confirmed") {
@@ -83,11 +93,8 @@ export function getInvoiceStatusClasses(status) {
     return "border border-[#b7e6da] bg-[#ecfbf6] text-[#177c71]";
   }
 
-  if (normalizedStatus === "overdue") {
-    return "border border-[#f5cfb6] bg-[#fff4ea] text-[#cb6b2f]";
-  }
-
   if (
+    normalizedStatus === "overdue" ||
     normalizedStatus === "rejected" ||
     normalizedStatus === "cancelled" ||
     normalizedStatus === "canceled" ||

@@ -19,9 +19,15 @@ export function mapInvoicePaymentStatus(paymentStatus, orderStatus) {
 
 export function invoiceStatusLabel(statusKey, language) {
   const labels = {
-    paid: ['Paid', 'Betalt'], reserved: ['Payment reserved', 'Betaling reservert'], pending: ['Pending', 'Venter'],
-    overdue: ['Overdue', 'Forfalt'], canceled: ['Cancelled', 'Avbrutt'], refunded: ['Refunded', 'Refundert'],
-    reported: ['Payment reported', 'Betaling rapportert'], rejected: ['Rejected', 'Avvist'], failed: ['Failed', 'Mislyktes'],
+    paid: ['Paid', 'Betalt'],
+    reserved: ['Payment reserved', 'Betaling reservert'],
+    pending: ['Pending', 'Venter på betaling'],
+    overdue: ['Overdue', 'Forfalt'],
+    canceled: ['Cancelled', 'Kansellert'],
+    refunded: ['Refunded', 'Refundert'],
+    reported: ['Payment reported', 'Betaling rapportert'],
+    rejected: ['Rejected', 'Avslått'],
+    failed: ['Failed', 'Mislyktes'],
     unknown: ['Status unavailable', 'Status utilgjengelig'],
   };
   return (labels[statusKey] || labels.unknown)[/^(nb|no|nn)/i.test(language || '') ? 1 : 0];
