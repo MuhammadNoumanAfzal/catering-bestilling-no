@@ -84,7 +84,7 @@ export function getLocalMerchandiseTotal(orderSummary) {
 }
 
 export function getItemServes(item, personCount) {
-  if (item.addOnType === "INDEPENDENT") return getLineGuestCount(item, personCount);
+  if (item.addOnType === "INDEPENDENT" || (item.pricingType !== "fixed" && Number(item.personCount) > 0)) return getLineGuestCount(item, personCount);
   const baseServes = Number(item.totalServes ?? item.serves ?? 0);
   const normalizedPersonCount = Math.max(1, Number(personCount ?? 0) || 1);
 

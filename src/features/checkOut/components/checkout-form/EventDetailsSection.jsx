@@ -5,6 +5,7 @@ import { getAdvanceNotice, noticeLabelParts } from "../../../vendor/services/adv
 import { formatTimeTo24Hour } from "../../../../components/shared/navbar/navbarDateUtils";
 import PreferredTimePicker from "../../../../components/shared/PreferredTimePicker";
 import LocalizedDatePicker from "../../../../components/LocalizedDatePicker";
+import { confirmCartDateChange } from "../../../../utils/alerts";
 import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 
@@ -125,7 +126,11 @@ export default function EventDetailsSection({
             label={t("menu.date")}
             min={notice.minDate}
             requireKnownAvailability
-            onChange={(nextDate) => {
+            onChange={async (nextDate) => {
+              if (formState.date && nextDate && nextDate !== formState.date) {
+                const confirmed = await confirmCartDateChange(formState.date, nextDate);
+                if (!confirmed) return;
+              }
               if (onDateChange) {
                 onDateChange(nextDate);
                 return;
@@ -139,7 +144,7 @@ export default function EventDetailsSection({
           {noticeLabelParts(notice) && <p className="mt-1 text-xs text-[#6b5d53]">{t(`advanceNotice.${noticeLabelParts(notice).unit}`, { count: noticeLabelParts(notice).count })}</p>}
         </div>
 
-        {showMenuGuestCount && <div>
+        {false && showMenuGuestCount && <div>
           <span className="mb-1.5 block text-[13px] font-medium text-[#2d2d2d]">
             {t("nav.numberOfAttendees")}
           </span>

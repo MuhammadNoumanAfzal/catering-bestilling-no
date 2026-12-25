@@ -15,5 +15,9 @@ export function isDirectlyOrderableProduct(item, enabled = independentAddOnsEnab
 }
 
 export function getLineGuestCount(item, fallback) {
-  return Math.max(1, Number(isIndependentAddOn(item) ? item.personCount : fallback) || 1);
+  const ownCount = Number(item?.personCount);
+  if (Number.isFinite(ownCount) && ownCount > 0) {
+    return Math.max(1, Math.trunc(ownCount));
+  }
+  return Math.max(1, Number(fallback) || 1);
 }

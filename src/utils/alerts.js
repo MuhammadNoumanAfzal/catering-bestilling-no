@@ -32,6 +32,23 @@ export function showSuccessToast(title) {
   );
 }
 
+export async function confirmCartDateChange(oldDate, newDate) {
+  const isNo = /^(no|nb|nn)/i.test(i18n.resolvedLanguage || i18n.language || "");
+  const result = await Swal.fire(
+    withBaseOptions({
+      icon: "question",
+      title: isNo ? "Endre leveringsdato?" : "Change delivery date?",
+      text: isNo
+        ? `Handlekurven din har allerede varer for ${oldDate}. Vil du endre leveringsdatoen til ${newDate}?`
+        : `Your cart currently has items for ${oldDate}. Do you want to change the delivery date for your cart to ${newDate}?`,
+      showCancelButton: true,
+      confirmButtonText: isNo ? "Ja" : "Yes",
+      cancelButtonText: isNo ? "Nei" : "No",
+    }),
+  );
+  return Boolean(result.isConfirmed);
+}
+
 export function showContactRequestSubmittedAlert() {
   return Swal.fire(
     withBaseOptions({

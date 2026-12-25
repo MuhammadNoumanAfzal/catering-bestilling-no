@@ -46,7 +46,7 @@ export function buildOrderItems(items, orderPersonCount, acceptedOffer = false) 
       // need their guest count on the server, not only on the order envelope.
       const needsGuests = item?.pricingType === 'per-person' || item?.addOnType === 'INDEPENDENT';
       if (!needsGuests || item?.isAddOn) return normalizeStandaloneItem(item);
-      const count = !acceptedOffer && item.addOnType === 'INDEPENDENT' ? item.personCount ?? orderPersonCount : orderPersonCount ?? item.personCount;
+      const count = item.personCount ?? orderPersonCount;
       const personCount = Number(count);
       if (!Number.isSafeInteger(personCount) || personCount <= 0) throw new Error('A positive whole guest count is required for this item.');
       return normalizeStandaloneItem({ ...item, personCount });

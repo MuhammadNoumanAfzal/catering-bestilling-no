@@ -198,7 +198,12 @@ export default function VendorOrderSidebar({
                       {t("vendor.deleteItem")}
                     </button>
                   </div>
-                  {item.addOnType === "INDEPENDENT" && onStandaloneItemChange && <StandaloneItemControls item={item} onChange={(changes) => onStandaloneItemChange(item.id, changes)} />}
+                  {!item.isAddOn && (item.addOnType === "INDEPENDENT" || item.pricingType !== "fixed") && onStandaloneItemChange && (
+                    <StandaloneItemControls
+                      item={{ ...item, personCount: item.personCount ?? orderSummary.personCount ?? item.minimumGuests ?? item.serves ?? 1 }}
+                      onChange={(changes) => onStandaloneItemChange(item.id, changes)}
+                    />
+                  )}
                 </div>
               ))}
 
@@ -300,35 +305,6 @@ export default function VendorOrderSidebar({
                   {formattedDateTime || t("vendor.selectDeliveryDateTime")}
                 </div>
               </div>
-
-              {items.some((item) => !item.isAddOn && item.addOnType !== "INDEPENDENT") && <div className="mt-4">
-                <p className="type-para font-semibold ">{t("menu.personsLabel")}</p>
-                <div className="mt-2 inline-flex items-center border border-[#d7d1ca] text-[14px] text-[#3a3a3a]">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onPersonCountChange(
-                        Math.max(minimumPersons, orderSummary.personCount - 1),
-                      )
-                    }
-                    className="h-8 w-8 border-r cursor-pointer border-[#d7d1ca]"
-                  >
-                    -
-                  </button>
-                  <span className="inline-flex min-w-[40px] justify-center px-3">
-                    {orderSummary.personCount}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onPersonCountChange(orderSummary.personCount + 1)
-                    }
-                    className="h-8 w-8 border-l cursor-pointer border-[#d7d1ca]"
-                  >
-                    +
-                  </button>
-                </div>
-              </div>}
 
               <div className="mt-4 text-center type-para text-[#55514d]">
                 <p>

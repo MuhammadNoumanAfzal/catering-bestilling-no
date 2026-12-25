@@ -141,12 +141,18 @@ export function buildCheckoutPreviewPayload({ cart, checkoutType, formState }) {
   const tipBaseAmount = resolveTipBaseAmount(cart);
   const tipAmount = getTipValue(cart.orderSummary, tipBaseAmount);
 
+  const orderPersonCount = Math.max(
+    1,
+    ...items.map((item) => Number(item.personCount) || 0),
+    items.some((item) => Number(item.personCount) > 0) ? 0 : Number(cart.orderSummary.personCount ?? formState.personCount ?? 1),
+  );
+
   return {
     vendorId,
     customerType: CHECKOUT_MODE_LABELS[checkoutType],
     eventDate: formState.date,
     eventTime: formatEventTime(formState.time),
-    personCount: Number(cart.orderSummary.personCount ?? formState.personCount ?? 1),
+    personCount: orderPersonCount,
     deliveryAddress: formState.deliveryAddress,
     deliveryPostalCode: formState.deliveryPostalCode,
     deliveryCity: formState.deliveryCity,
@@ -172,6 +178,11 @@ export function buildPlaceOrderPayload({ cart, checkoutType, formState }) {
 
   const tipBaseAmount = resolveTipBaseAmount(cart);
   const tipAmount = getTipValue(cart.orderSummary, tipBaseAmount);
+  const orderPersonCount = Math.max(
+    1,
+    ...items.map((item) => Number(item.personCount) || 0),
+    items.some((item) => Number(item.personCount) > 0) ? 0 : Number(cart.orderSummary.personCount ?? formState.personCount ?? 1),
+  );
   const payload = {
     vendorId,
     customerType: CHECKOUT_MODE_LABELS[checkoutType],
@@ -189,7 +200,7 @@ export function buildPlaceOrderPayload({ cart, checkoutType, formState }) {
     invoiceCity: formState.invoiceCity,
     eventDate: formState.date,
     eventTime: formatEventTime(formState.time),
-    personCount: Number(cart.orderSummary.personCount ?? formState.personCount ?? 1),
+    personCount: orderPersonCount,
     tipAmount: tipAmount.toFixed(2),
     orderNotes: formState.additionalInfo,
     items,

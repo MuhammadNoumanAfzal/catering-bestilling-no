@@ -61,7 +61,12 @@ export default function OrderItemCard({
         </div>
       </div>
 
-      {item.addOnType === "INDEPENDENT" && onStandaloneItemChange && <StandaloneItemControls item={item} onChange={(changes) => onStandaloneItemChange(vendorSlug, item.id, changes)} />}
+      {!item.isAddOn && (item.addOnType === "INDEPENDENT" || item.pricingType !== "fixed") && onStandaloneItemChange && (
+        <StandaloneItemControls
+          item={{ ...item, personCount: item.personCount ?? personCount ?? item.minimumGuests ?? item.serves ?? 1 }}
+          onChange={(changes) => onStandaloneItemChange(vendorSlug, item.id, changes)}
+        />
+      )}
       {item.isAddOn && onAddOnQuantityChange ? (
         <div className="mt-2 inline-flex h-8 items-center rounded-[8px] border border-[#ded6ce] bg-white">
           <button type="button" aria-label={`${item.name} -`} onClick={() => commitQuantity(item.quantity - 1)} className="h-full w-8 border-r border-[#ded6ce] text-[#555]">-</button>

@@ -21,6 +21,7 @@ import {
 } from "../../vendor/utils/orderSummaryStorage";
 import { useAuth } from "../../auth";
 import {
+  confirmCartDateChange,
   confirmRemoveItem,
   showAuthErrorAlert,
   showSuccessToast,
@@ -612,7 +613,10 @@ export default function MenuDetailsPage() {
       minLeadTimeHours: menuItem.minLeadTimeHours,
       addOnType: menuItem.addOnType,
       minimumGuests: minimumPersons,
-      ...(isStandalone ? { personCount: Math.max(minimumPersons, Number(standalonePersonCount) || 1) } : {}),
+      personCount: Math.max(
+        minimumPersons,
+        Number(isStandalone ? standalonePersonCount : selectedPersonCount) || minimumPersons,
+      ),
       name: itemName,
       quantity: quantityCount,
       serves: menuItem.serves,
@@ -656,7 +660,18 @@ export default function MenuDetailsPage() {
     }
   };
 
-  const handleDeliveryDateChange = (deliveryDate) => {
+  const handleDeliveryDateChange = async (deliveryDate) => {
+    if (
+      orderSummary?.items?.length > 0 &&
+      orderSummary?.deliveryDate &&
+      deliveryDate &&
+      deliveryDate !== orderSummary.deliveryDate
+    ) {
+      const confirmed = await confirmCartDateChange(orderSummary.deliveryDate, deliveryDate);
+      if (!confirmed) {
+        return;
+      }
+    }
     setOrderSummary((current) => resetDerivedOrderSummaryState({
       ...current,
       deliveryDate,
