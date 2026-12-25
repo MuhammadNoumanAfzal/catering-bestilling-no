@@ -39,8 +39,8 @@ export async function confirmCartDateChange(oldDate, newDate) {
       icon: "question",
       title: isNo ? "Endre leveringsdato?" : "Change delivery date?",
       text: isNo
-        ? `Handlekurven din har allerede varer for ${oldDate}. Vil du endre leveringsdatoen til ${newDate}?`
-        : `Your cart currently has items for ${oldDate}. Do you want to change the delivery date for your cart to ${newDate}?`,
+        ? `Vil du endre alle menyer til den nye datoen (${newDate})?`
+        : `Change all menus in your cart from ${oldDate} to the new date (${newDate})?`,
       showCancelButton: true,
       confirmButtonText: isNo ? "Ja" : "Yes",
       cancelButtonText: isNo ? "Nei" : "No",

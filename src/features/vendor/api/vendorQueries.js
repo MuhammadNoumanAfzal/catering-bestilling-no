@@ -14,6 +14,8 @@ export const FETCH_VENDORS_QUERY = `
           isPubliclyVisible
           hasPublicActiveMenus
           publicActiveMenuCount
+          acceptsOfferRequests
+          minimumOfferAmount
           rating
           reviewsCount
           logoUrl

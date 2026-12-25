@@ -77,10 +77,10 @@ export default function PriceDetailsCard({
           </div>
         ) : null}
         {discountAmount > 0 ? (
-          <div className="flex items-center justify-between gap-3">
-            <span>{t("checkout.discount")}</span>
-            <span className="font-semibold">
-              -{formatCurrency(discountAmount)}
+          <div className="flex items-center justify-between gap-3 rounded-md bg-[#eefaf2] px-2 py-1 text-[#1c7a42]">
+            <span className="font-semibold">{isNo ? "Tilbudsrabatt" : t("checkout.discount")}</span>
+            <span className="font-bold tabular-nums">
+              −{formatCurrency(discountAmount)}
             </span>
           </div>
         ) : null}

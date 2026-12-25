@@ -345,6 +345,8 @@ export function adaptApiVendorToProfile(apiVendor) {
       slots: deliverySlots,
       label: deliveryLabel,
       minimumOrderNoticeHours,
+    acceptsOfferRequests: Boolean(apiVendor.acceptsOfferRequests),
+    minimumOfferAmount: Number.parseFloat(apiVendor.minimumOfferAmount || 0) || 0,
     },
     takeout: {
       days: [],
@@ -426,6 +428,8 @@ export function adaptApiVendorToProfile(apiVendor) {
     servicePostalCodes,
     specialClosures,
     minimumOrderNoticeHours,
+    acceptsOfferRequests: Boolean(apiVendor.acceptsOfferRequests),
+    minimumOfferAmount: Number.parseFloat(apiVendor.minimumOfferAmount || 0) || 0,
     deliveryFeeAmount: Number.parseFloat(fee || 0) || 0,
     freeDeliveryOverAmount: Number.parseFloat(freeDeliveryOver || 0) || 0,
     deliveryFee: parseFloat(fee).toFixed(0),
