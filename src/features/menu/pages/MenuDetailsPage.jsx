@@ -423,10 +423,12 @@ export default function MenuDetailsPage() {
 
   function changeStandaloneCartItem(id, changes) {
     const original = orderSummary?.items.find((item) => item.id === id);
-    if (!original || original.addOnType !== "INDEPENDENT") return;
+    if (!original || original.isAddOn) return;
     const next = normalizeStandaloneItem({ ...original, ...changes });
     if (original.productId === menuItem.id) {
-      setStandalonePersonCount(next.personCount);
+      if (original.addOnType === "INDEPENDENT") {
+        setStandalonePersonCount(next.personCount);
+      }
       setSelectedQuantity(String(next.quantity));
     }
     setOrderSummary((current) => updateStandaloneItem(current, id, changes));

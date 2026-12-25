@@ -81,7 +81,7 @@ export default function CommonNavbarActions({
           >
             <FiShoppingCart className="text-[16px] sm:text-[18px]" />
             {cartItemCount > 0 ? (
-              <span className="absolute right-2 top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#c85f33] px-1 text-[10px] font-bold leading-none text-white">
+              <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#cf6e38] px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white">
                 {cartItemCount}
               </span>
             ) : null}

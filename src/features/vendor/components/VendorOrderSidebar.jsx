@@ -1,5 +1,6 @@
 import { LuUtensilsCrossed } from "react-icons/lu";
 import StandaloneItemControls from "../../menu/components/StandaloneItemControls";
+import RequestOfferButton from "../../offers/RequestOfferButton";
 import { useState } from "react";
 import { fetchAvailableDeliverySlots } from "../../checkOut/api";
 import { hasBookableSlot } from "../services/bookingAvailability";
@@ -413,6 +414,27 @@ export default function VendorOrderSidebar({
               >
                 {t("vendor.checkout")}
               </button>
+
+              {(() => {
+                const firstMain = (orderSummary?.items || []).find((i) => !i?.isAddOn);
+                if (!firstMain || !vendor?.acceptsOfferRequests) return null;
+                return (
+                  <div className="mt-3">
+                    <RequestOfferButton
+                      vendor={vendor}
+                      menu={{
+                        id: firstMain.productId || firstMain.id,
+                        title: firstMain.name,
+                        name: firstMain.name,
+                        price: firstMain.unitPrice,
+                        priceWithTax: firstMain.unitPrice,
+                        serves: firstMain.minimumGuests || firstMain.serves || 1,
+                      }}
+                      summary={orderSummary}
+                    />
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}
