@@ -56,17 +56,10 @@ export default function VendorSupportPage() {
   }
 
   function getSubjectLabel(subjectValue) {
-    return (
-      t(SUBJECT_OPTIONS.find((option) => option.value === subjectValue)?.labelKey) ||
-      st(
-        `subjects.${
-          SUBJECT_OPTIONS.find((option) => option.value === subjectValue)?.value
-            ?.replace(/-([a-z])/g, (_, char) => char.toUpperCase())
-            ?.replace(/^(.)/, (char) => char.toLowerCase()) || ""
-        }`,
-      ) ||
-      subjectValue
-    );
+    const option = SUBJECT_OPTIONS.find((item) => item.value === subjectValue);
+    if (!option) return "";
+    const key = option.value.replace(/-([a-z])/g, (_, char) => char.toUpperCase());
+    return st("subjects." + key, { defaultValue: option.value });
   }
 
   async function handleSubmit(event) {

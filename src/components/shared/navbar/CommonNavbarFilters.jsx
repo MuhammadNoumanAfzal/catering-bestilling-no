@@ -11,6 +11,10 @@ import EventDetailsPopover from "./EventDetailsPopover";
 
 export default function CommonNavbarFilters({
   calendarMonth,
+  vendorBookingDates,
+  vendorDateMinimum,
+  dateAvailabilityUnknown,
+  noticeTimeInvalid,
   deliveryLabel,
   draftAttendeeCount,
   draftAttendeeInput,
@@ -165,6 +169,10 @@ export default function CommonNavbarFilters({
         {openDropdown === "delivery" ? (
           <DeliveryDatePopover
             calendarMonth={calendarMonth}
+            vendorBookingDates={vendorBookingDates}
+            vendorDateMinimum={vendorDateMinimum}
+            dateAvailabilityUnknown={dateAvailabilityUnknown}
+            noticeTimeInvalid={noticeTimeInvalid}
             draftDate={draftDate}
             draftTime={draftTime}
             onApply={onApplyDelivery}

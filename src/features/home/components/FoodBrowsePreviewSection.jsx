@@ -55,11 +55,7 @@ export default function FoodBrowsePreviewSection({
       {showPreviewMenu && shouldShowPreviewMenu ? (
         <BrowseMenuSection
           sectionId="home-browse-results"
-          title={
-            activeCategoryLabel
-              ? t("home.menuTitleWithCategory", { category: activeCategoryLabel })
-              : t("home.menuTitle")
-          }
+          title={t("home.menuTitle")}
           items={previewItems}
           totalItems={totalItems}
           activeCategoryLabel={activeCategoryLabel}

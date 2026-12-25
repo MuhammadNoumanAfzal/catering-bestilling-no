@@ -1,13 +1,35 @@
 import { getOsloDateTime } from "../../order/utils/orderFlowValidation.js";
 
 export function getAdvanceNotice(vendors = [], products = [], now = new Date()) {
-  const hours = Math.max(0, ...vendors.map(v => Number(v?.minimumOrderNoticeHours ?? v?.deliverySettings?.minimumOrderNoticeHours) || 0), ...products.map(p => Number(p?.minLeadTimeHours) || 0));
-  const days = Math.max(0, ...products.map(p => Number(p?.minLeadTimeDays) || 0));
+  const positive = value => Math.max(0, Number.isFinite(Number(value)) ? Number(value) : 0);
+  const days = Math.max(0, ...products.map(p => positive(p?.minLeadTimeDays)));
+  const hours = Math.max(0, ...vendors.map(v => positive(v?.minimumOrderNoticeHours ?? v?.deliverySettings?.minimumOrderNoticeHours)), ...products.map(p => positive(p?.minLeadTimeHours)), days * 24);
   const today = getOsloDateTime(now).date;
-  const dayDate = new Date(`${today}T00:00:00Z`);
-  dayDate.setUTCDate(dayDate.getUTCDate() + Math.ceil(days));
-  const hoursDate = getOsloDateTime(new Date(now.getTime() + hours * 3600000)).date;
-  return { hours, days, minDate: [dayDate.toISOString().slice(0, 10), hoursDate].sort().at(-1) };
+  const tomorrow = new Date(today + 'T00:00:00Z');
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  const cutoffDate = getOsloDateTime(new Date(now.getTime() + hours * 3600000)).date;
+  return { hours, days, minDate: hours > 0 ? [tomorrow.toISOString().slice(0, 10), cutoffDate].sort().at(-1) : today };
+}
+
+export function noticeLabelParts(notice) {
+  if (notice.hours >= 48 && notice.hours % 24 === 0) return { unit: 'days', count: notice.hours / 24 };
+  return notice.hours > 0 ? { unit: 'hours', count: notice.hours } : null;
+}
+
+export function selectionMeetsAdvanceNotice(date, time, vendors = [], products = [], now = new Date()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) || !/^\d{2}:\d{2}(?::\d{2})?$/.test(String(time || ''))) return false;
+  const [hour, minute] = time.split(':').map(Number);
+  if (hour > 23 || minute > 59) return false;
+  const notice = getAdvanceNotice(vendors, products, now);
+  if (date < notice.minDate) return false;
+  const cutoff = getOsloDateTime(new Date(now.getTime() + notice.hours * 3600000));
+  // Compare conservatively at minute precision: a partial minute is not enough notice.
+  const cutoffMinutes = cutoff.minutes + (now.getUTCSeconds() || now.getUTCMilliseconds() ? 1 : 0);
+  return date > cutoff.date || (date === cutoff.date && hour * 60 + minute >= cutoffMinutes);
+}
+
+export function offerSelectionMeetsNotice(date, time, vendors = [], products = [], now = new Date()) {
+  return date > getOsloDateTime(now).date && selectionMeetsAdvanceNotice(date, time, vendors, products, now);
 }
 
 export function intersectAvailableSlots(groups) {

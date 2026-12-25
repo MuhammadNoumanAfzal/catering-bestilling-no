@@ -15,6 +15,10 @@ import PreferredTimePicker from "../PreferredTimePicker";
 
 export default function DeliveryDatePopover({
   calendarMonth,
+  vendorBookingDates,
+  vendorDateMinimum,
+  dateAvailabilityUnknown,
+  noticeTimeInvalid,
   draftDate,
   draftTime,
   onApply,
@@ -40,6 +44,10 @@ export default function DeliveryDatePopover({
     1,
   );
   const previousMonthDisabled = calendarMonthStart <= currentMonthStart;
+  const unavailable = (date) => {
+    const value = `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+    return isPastDate(date) || dateAvailabilityUnknown || Boolean(vendorDateMinimum && value < vendorDateMinimum) || Boolean(vendorBookingDates && vendorBookingDates[value] !== true);
+  };
 
   return (
     <div className="absolute left-[108px] top-[calc(100%+10px)] z-50 max-h-[calc(100vh-96px)] w-[330px] overflow-y-auto rounded-[22px] border border-[#e6ded4] bg-white p-4 shadow-[0_18px_60px_rgba(26,18,9,0.18)] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
@@ -111,15 +119,15 @@ export default function DeliveryDatePopover({
                 key={date.toISOString()}
                 type="button"
                 onClick={() => {
-                  if (!isPastDate(date)) {
+                  if (!unavailable(date)) {
                     onDateSelect(isSameDay(date, draftDate) ? null : date);
                   }
                 }}
-                disabled={isPastDate(date)}
+                disabled={unavailable(date)}
                 className={`mx-auto inline-flex h-7 w-7 items-center justify-center rounded-full text-[13px] transition ${
                   isSameDay(date, draftDate)
                     ? "bg-[#d56d41] font-semibold text-white"
-                    : isPastDate(date)
+                    : unavailable(date)
                       ? "cursor-not-allowed text-[#d8cec4]"
                       : isSameDay(date, today)
                         ? "font-semibold text-[#c85f33] hover:bg-[#fff1e8]"
@@ -155,10 +163,12 @@ export default function DeliveryDatePopover({
         </div>
       </div>
 
+      {(dateAvailabilityUnknown || noticeTimeInvalid) && <p role="status" className="mt-3 text-sm text-[#a63b20]">{dateAvailabilityUnknown ? (/^(no|nb|nn)/i.test(i18n.resolvedLanguage || i18n.language) ? 'Leveringstidene kunne ikke bekreftes ennå.' : 'Delivery availability could not be confirmed yet.') : (/^(no|nb|nn)/i.test(i18n.resolvedLanguage || i18n.language) ? 'Velg et tidspunkt som oppfyller leverandørens krav til forhåndsvarsel.' : 'Choose a time that meets the vendor’s advance notice requirement.')}</p>}
       <button
         type="button"
         onClick={onApply}
-        className="mt-4 w-full cursor-pointer rounded-[10px] bg-[#c85f33] px-4 py-3 text-[13px] font-semibold text-white transition hover:bg-[#b6542c]"
+        disabled={dateAvailabilityUnknown || noticeTimeInvalid}
+        className="mt-4 w-full cursor-pointer rounded-[10px] bg-[#c85f33] px-4 py-3 text-[13px] font-semibold text-white transition hover:bg-[#b6542c] disabled:cursor-not-allowed disabled:opacity-50"
       >
         {t("nav.updateResults")}
       </button>

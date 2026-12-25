@@ -1,7 +1,7 @@
 import CheckoutField from "./CheckoutField";
 import CheckoutSection from "./CheckoutSection";
 import { CHECKOUT_PLACEHOLDERS } from "../../constants/checkoutForm";
-import { getAdvanceNotice } from "../../../vendor/services/advanceNotice.js";
+import { getAdvanceNotice, noticeLabelParts } from "../../../vendor/services/advanceNotice.js";
 import { formatTimeTo24Hour } from "../../../../components/shared/navbar/navbarDateUtils";
 import PreferredTimePicker from "../../../../components/shared/PreferredTimePicker";
 import LocalizedDatePicker from "../../../../components/LocalizedDatePicker";
@@ -136,7 +136,7 @@ export default function EventDetailsSection({
             }}
             value={formState.date}
           />
-          {(notice.days > 0 || notice.hours > 0) && <p className="mt-1 text-xs text-[#6b5d53]">{[notice.days > 0 && t("advanceNotice.days", { count: notice.days }), notice.hours > 0 && t("advanceNotice.hours", { count: notice.hours })].filter(Boolean).join(" ")}</p>}
+          {noticeLabelParts(notice) && <p className="mt-1 text-xs text-[#6b5d53]">{t(`advanceNotice.${noticeLabelParts(notice).unit}`, { count: noticeLabelParts(notice).count })}</p>}
         </div>
 
         {showMenuGuestCount && <div>

@@ -526,7 +526,6 @@ return [
         hasValidPostalCode={hasValidPostalCode}
         onSearch={handleHomeSearch}
         searchValidationMessage={searchValidationMessage}
-        selectedCategoryChips={selectedCategoryChips}
       />
       <FoodBrowsePreviewSection
         browseMode={browseMode}

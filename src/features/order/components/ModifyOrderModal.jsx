@@ -252,17 +252,20 @@ export default function ModifyOrderModal({
   const minimumGuestMessage = /^(no|nb|nn)/i.test(i18n.language) ? `Minimum antall gjester for denne menyen er ${minimumGuests}.` : `The minimum number of guests for this menu is ${minimumGuests}.`;
   const unchangedSchedule = formState.date === initialValue?.date && normalizedTime === normalizeTime24h(initialValue?.time);
   const unchangedPostalCode = String(formState.postalCode || "").replace(/\s/g, "") === String(initialValue?.postalCode || "").replace(/\s/g, "");
-  const bookingDates = useBookingCalendar([vendorProfile], calendarMonth, isCalendarOpen);
+  const bookingProducts = useMemo(() => (pricingContext?.items || []).map(item => item.product).filter(product => product?.id), [pricingContext?.items]);
+  const productIds = useMemo(() => [...new Set(bookingProducts.map(product => String(product.id)))], [bookingProducts]);
+  const bookingVendor = useMemo(() => vendorProfile ? { ...vendorProfile, bookingProducts } : null, [vendorProfile, bookingProducts]);
+  const bookingDates = useBookingCalendar([bookingVendor], calendarMonth, isCalendarOpen);
   useEffect(() => {
     let active = true;
     const vendorId = pricingContext?.vendor?.id;
     if (!vendorId || !formState.date) { setLiveSlots([]); setSlotsLoading(false); return () => { active = false; }; }
     setSlotsLoading(true); setSlotsError(false); setLiveSlots([]);
-    fetchAvailableDeliverySlots({ vendorId, date: formState.date }).then((slots) => {
+    fetchAvailableDeliverySlots({ vendorId, date: formState.date, productIds }).then((slots) => {
       if (active) setLiveSlots(slots.map((slot) => ({ ...slot, start: normalizeTime24h(slot.start), end: normalizeTime24h(slot.end) })));
     }).catch(() => { if (active) setSlotsError(true); }).finally(() => { if (active) setSlotsLoading(false); });
     return () => { active = false; };
-  }, [pricingContext?.vendor?.id, formState.date]);
+  }, [pricingContext?.vendor?.id, formState.date, productIds]);
   const deliverySlots = useMemo(
     () => liveSlots.filter((slot) => !slot.isFullyBooked && slot.remainingCapacity > 0),
     [liveSlots],

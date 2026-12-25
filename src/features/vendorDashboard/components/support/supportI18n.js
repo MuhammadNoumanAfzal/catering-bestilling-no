@@ -9,7 +9,7 @@ export function legacySupportKey(key) {
 export function translateSupport(t, i18n, key, options = {}) {
   const isNorwegian = `${i18n?.resolvedLanguage || i18n?.language || ""}`
     .toLowerCase()
-    .startsWith("no");
+    .match(/^(no|nb|nn)/);
 
   if (isNorwegian) {
     return t(legacySupportKey(key), {

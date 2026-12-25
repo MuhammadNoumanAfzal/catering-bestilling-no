@@ -1551,6 +1551,7 @@ const en = {
       submitFailedMessage: "Unable to submit support ticket right now.",
       submitFailedTitle: "Support ticket failed",
       subjects: {
+        payoutDelayed: "Payout delayed", menuUploadIssue: "Menu upload issue", accountVerification: "Account verification issue", technicalBug: "Technical platform bug",
         orderNotReceived: "Order not received",
         deliveryDelayed: "Delivery delayed",
         wrongItemsReceived: "Wrong items received",

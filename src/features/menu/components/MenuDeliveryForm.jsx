@@ -3,7 +3,7 @@ import { useBookingCalendar } from "../../vendor/hooks/useBookingCalendar";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatTimeTo24Hour } from "../../../components/shared/navbar/navbarDateUtils";
-import { getAdvanceNotice } from "../../vendor/services/advanceNotice.js";
+import { getAdvanceNotice, noticeLabelParts } from "../../vendor/services/advanceNotice.js";
 
 function getSlotStatusTone(slot) {
   if (slot.isFullyBooked) {
@@ -187,7 +187,7 @@ export default function MenuDeliveryForm({
         <p className="mt-1 max-w-2xl text-[12px] leading-5 text-[#6b5d53]">
           {t("menu.bookingIntro")}
         </p>
-        {(notice.days > 0 || notice.hours > 0) && <p className="mt-1 text-[12px] text-[#6b5d53]">{[notice.days > 0 && t("advanceNotice.days", { count: notice.days }), notice.hours > 0 && t("advanceNotice.hours", { count: notice.hours })].filter(Boolean).join(" ")}</p>}
+        {noticeLabelParts(notice) && <p className="mt-1 text-[12px] text-[#6b5d53]">{t(`advanceNotice.${noticeLabelParts(notice).unit}`, { count: noticeLabelParts(notice).count })}</p>}
       </div>
 
       <div className="p-3 sm:p-4">

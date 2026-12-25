@@ -4,6 +4,7 @@ import { FiStar } from "react-icons/fi";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import { usePostalCodePrompt } from "../../location/PostalCodePromptContext";
+import { displayProductRating } from "../../menu/utils/productRating.js";
 
 export function ProductItem({
   id,
@@ -60,9 +61,9 @@ export function ProductItem({
       <div className="mt-3 flex items-start justify-between gap-4">
         <h3 className="type-h4 min-w-0 flex-1 whitespace-normal break-words leading-snug text-[#191919]">{name}</h3>
 
-        {Number(rating) > 0 && <div className="type-h6 flex shrink-0 items-center gap-1 pt-0.5 text-[#2c2c2c]">
+        {displayProductRating(rating) && <div className="type-h6 flex shrink-0 items-center gap-1 pt-0.5 text-[#2c2c2c]">
           <FiStar className="text-[12px] fill-[#f4b400] text-[#f4b400]" />
-          <span>{rating}</span>
+          <span>{displayProductRating(rating)}</span>
         </div>}
       </div>
 

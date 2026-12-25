@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { formatCurrency } from "../../menu/utils/formatters";
+import { FiStar } from "react-icons/fi";
+import { displayProductRating } from "../../menu/utils/productRating.js";
 
 export default function VendorMenuItemCard({ item, onClick }) {
   const { t } = useTranslation();
@@ -36,9 +38,9 @@ export default function VendorMenuItemCard({ item, onClick }) {
           ) : null}
         </div>
 
-        <h4 className="whitespace-normal break-words text-[1.28rem] font-semibold leading-tight text-[#1a1a1a] sm:text-[1.42rem]">
+        <div className="flex items-start justify-between gap-2"><h4 className="min-w-0 whitespace-normal break-words text-[1.28rem] font-semibold leading-tight text-[#1a1a1a] sm:text-[1.42rem]">
           {item.title}
-        </h4>
+        </h4>{displayProductRating(item.rating) && <span className="inline-flex shrink-0 items-center gap-1 pt-1 text-sm font-semibold text-[#3a342f]"><FiStar aria-hidden="true" className="fill-[#f4b400] text-[#f4b400]"/>{displayProductRating(item.rating)}</span>}</div>
         {item.serves ? (
           <p className="text-[0.98rem] font-medium text-[#3a342f]">
             {t("vendor.feeds", { count: item.serves })}

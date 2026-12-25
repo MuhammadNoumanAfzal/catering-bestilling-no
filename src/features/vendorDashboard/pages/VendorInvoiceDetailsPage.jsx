@@ -6,9 +6,10 @@ import { useDispatch, useSelector } from "react-redux";
 import DashboardLoadingState from "../components/DashboardLoadingState";
 import { getInvoiceStatusClasses } from "../components/invoices/invoiceUtils";
 import { clearSelectedInvoiceDetail, fetchInvoiceDetail } from "../invoicesSlice";
+import { invoiceStatusLabel } from "../invoiceStatus.js";
 
 export default function VendorInvoiceDetailsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { invoiceId } = useParams();
   const id = invoiceId ? decodeURIComponent(invoiceId) : "";
   const dispatch = useDispatch();
@@ -36,9 +37,7 @@ export default function VendorInvoiceDetailsPage() {
     );
   }
   if (!invoice) return null;
-  const statusLabel = t(`vendorPanel.dashboard.statuses.${invoice.statusKey}`, {
-    defaultValue: t(`vendorPanel.invoices.${invoice.statusKey}`, { defaultValue: invoice.status }),
-  });
+  const statusLabel = invoiceStatusLabel(invoice.statusKey, i18n.resolvedLanguage || i18n.language);
   const description = (value) => `${value || ""}`
     .replace(/Note:/gi, `${label("note")}:`)
     .replace(/Add-on:/gi, `${label("addOn")}:`);

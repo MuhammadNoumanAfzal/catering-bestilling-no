@@ -18,16 +18,16 @@ export default function AuthPageFooter({
     <div className="flex flex-col gap-3 text-left sm:flex-row sm:items-center sm:justify-between">
       <p className="text-[15px] text-[#6f665f]">
         {prompt}{" "}
-        <Link to={actionTo} state={actionState} className="font-semibold text-[#c85f33]">
+        <Link to={actionTo} state={actionState} className="text-[15px] font-bold text-[#c85f33] hover:text-[#a84720] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c85f33]">
           {actionLabel}
         </Link>
       </p>
       {secondaryHref ? (
-        <a href={secondaryHref} className="text-[15px] font-semibold text-[#c85f33]">
+        <a href={secondaryHref} className="text-[15px] font-bold text-[#c85f33] hover:text-[#a84720] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c85f33]">
           {resolvedSecondaryLabel}
         </a>
       ) : (
-        <Link to={secondaryTo} className="text-[15px] font-semibold text-[#c85f33]">
+        <Link to={secondaryTo} className="text-[15px] font-bold text-[#c85f33] hover:text-[#a84720] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c85f33]">
           {resolvedSecondaryLabel}
         </Link>
       )}

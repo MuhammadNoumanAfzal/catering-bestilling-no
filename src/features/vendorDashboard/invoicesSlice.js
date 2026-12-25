@@ -1,4 +1,5 @@
 import { formatMoney, parseMoney } from "../pricing/formatMoney.js";
+import { mapInvoicePaymentStatus } from "./invoiceStatus.js";
 import { invoiceRevisionsMatch } from "../order/utils/invoiceRevision.js";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { graphqlRequest } from "../../lib/api/graphqlClient";
@@ -448,14 +449,6 @@ function translateBankInstructions(value) {
   return message;
 }
 
-function toNumber(value) {
-  return parseMoneyAmount(value);
-}
-
-function parseMoneyAmount(value) {
-  return parseMoney(value);
-}
-
 const resolveGrossInvoiceAmount = resolveInvoiceAmount;
 
 
@@ -469,56 +462,6 @@ function titleizeStatus(value) {
     .replace(/[-_]+/g, " ")
     .trim()
     .replace(/\b\w/g, (char) => char.toUpperCase()) || "Unknown";
-}
-
-function mapInvoiceStatus(status) {
-  const normalized = `${status ?? ""}`.trim().toLowerCase();
-
-  if (normalized === "payment-paid" || normalized === "paid") {
-    return { raw: status || "payment-paid", key: "paid", label: "Paid" };
-  }
-
-  if (
-    normalized === "payment-pending" ||
-    normalized === "pending" ||
-    normalized === "unpaid"
-  ) {
-    return {
-      raw: status || "payment-pending",
-      key: "pending",
-      label: "Pending",
-    };
-  }
-
-  if (normalized === "payment-reported" || normalized === "payment_reported") {
-    return {
-      raw: status || "payment-reported",
-      key: "reported",
-      label: "Payment Reported",
-    };
-  }
-
-  if (normalized === "payment-overdue" || normalized === "overdue") {
-    return {
-      raw: status || "payment-overdue",
-      key: "overdue",
-      label: "Overdue",
-    };
-  }
-
-  if (normalized === "rejected") {
-    return {
-      raw: status || "rejected",
-      key: "rejected",
-      label: "Rejected",
-    };
-  }
-
-  return {
-    raw: status || "",
-    key: normalized || "unknown",
-    label: titleizeStatus(status),
-  };
 }
 
 function buildOverview(summary = {}) {
@@ -566,7 +509,7 @@ function buildTotals(summary = {}) {
 function mapInvoiceListNode(node) {
   const pricing = node.pricing || {};
   const cancelled = [node.status, node.paymentStatus].some((value) => /^(cancelled|canceled)$/i.test(String(value || "").trim()));
-  const status = mapInvoiceStatus(cancelled ? "CANCELLED" : node.status);
+  const status = mapInvoicePaymentStatus(node.paymentStatus, cancelled ? "CANCELLED" : node.status);
   const currency = node.currency || "NOK";
   const orderId = node.id || node.order?.id || "";
   const grossAmount = resolveGrossInvoiceAmount(node, pricing);
@@ -591,7 +534,7 @@ function mapInvoiceListNode(node) {
     tip: formatMoney(pricing.tipAmount ?? node.tipAmount, currency),
     amount: formatMoney(grossAmount, currency),
     paidAmount: formatMoney(pricing.amountPaid ?? node.paidAmount, currency),
-    dueAmount: formatMoney(toNumber(pricing.amountDue ?? node.dueAmount) || grossAmount, currency),
+    dueAmount: formatMoney(pricing.amountDue ?? node.dueAmount ?? grossAmount, currency),
     amountRaw: grossAmount,
     currency,
     pdfUrl: node.pdfUrl || "",
@@ -629,7 +572,7 @@ function mapInvoiceDetail(node, orderFallback = null) {
       : "Fakturaen oppdateres etter en bestillingsendring. Prøv igjen.");
   }
   const bankDetails = node.bankDetails || {};
-  const status = mapInvoiceStatus(node.paymentStatus || node.status);
+  const status = mapInvoicePaymentStatus(node.paymentStatus, node.status || orderFallback?.status);
   const currency =
     node.grandTotal?.currency ||
     node.amountDue?.currency ||
@@ -679,7 +622,7 @@ function mapInvoiceDetail(node, orderFallback = null) {
     ) > 0.01,
     paidAmount:
       formatMoney(node.amountPaid),
-    dueAmount: formatMoney(parseMoneyAmount(node.amountDue) || grossAmount, currency),
+    dueAmount: formatMoney(node.amountDue ?? grossAmount, currency),
     paymentType: node.paymentMethod || node.paymentType || "",
     paymentMethod: node.paymentMethod || "",
     canViewInvoice: Boolean(node.canViewInvoice ?? true),

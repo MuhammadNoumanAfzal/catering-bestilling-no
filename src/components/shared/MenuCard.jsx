@@ -4,6 +4,7 @@ import { FiStar } from "react-icons/fi";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { usePostalCodePrompt } from "../../features/location/PostalCodePromptContext";
+import { displayProductRating } from "../../features/menu/utils/productRating.js";
 
 export default function MenuCard({
   id,
@@ -58,10 +59,10 @@ export default function MenuCard({
       <div className="mt-3 flex items-start justify-between gap-3">
         <h3 className="type-h4 min-w-0 flex-1 whitespace-normal break-words leading-snug text-[#191919]">{title}</h3>
 
-        <div className="type-h6 flex shrink-0 items-center gap-1 text-[#2c2c2c]">
+        {displayProductRating(rating) && <div className="type-h6 flex shrink-0 items-center gap-1 text-[#2c2c2c]">
           <FiStar className="text-[12px] fill-[#f4b400] text-[#f4b400]" />
-          <span>{rating}</span>
-        </div>
+          <span>{displayProductRating(rating)}</span>
+        </div>}
       </div>
 
       <div className="type-subpara mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[#666]">

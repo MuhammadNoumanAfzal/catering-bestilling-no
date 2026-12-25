@@ -115,7 +115,7 @@ export default function SignInPage() {
           <p className="text-[13px] text-[#8a7f76]">{t("auth.signIn.helper")}</p>
           <Link
             to="/forgot-password"
-            className="text-[14px] font-semibold text-[#c85f33]"
+            className="text-[15px] font-bold text-[#c85f33] hover:text-[#a84720] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c85f33]"
           >
             {t("auth.signIn.forgotPassword")}
           </Link>

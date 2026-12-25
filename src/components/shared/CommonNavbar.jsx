@@ -1,3 +1,4 @@
+import { useBookingCalendar } from "../../features/vendor/hooks/useBookingCalendar";
 import { createReturnState } from "../../utils/returnNavigation.js";
 import {menuPath} from "../../features/menu/utils/menuRoutes.js";
 import { useEffect, useRef, useState } from "react";
@@ -10,7 +11,8 @@ import { formatNavbarDate, isPastDate } from "./navbar/navbarDateUtils";
 import useUserNotifications from "./navbar/useUserNotifications";
 import useNavbarCartSummary from "./navbar/useNavbarCartSummary";
 import { useAuth } from "../../features/auth";
-import { fetchVendorProfiles } from "../../features/vendor/api/vendorService";
+import { fetchVendorProfiles, fetchVendorProfileBySlug } from "../../features/vendor/api/vendorService";
+import { getAdvanceNotice, selectionMeetsAdvanceNotice } from "../../features/vendor/services/advanceNotice.js";
 import { vendorNavigationItems } from "../../features/vendorDashboard/data/vendorDashboardConfig";
 import { useBrowseFilters } from "../../app/context/BrowseFiltersContext";
 import { confirmLogout, showSuccessToast } from "../../utils/alerts";
@@ -165,14 +167,28 @@ export default function CommonNavbar({ hideLogo = false, className = "" }) {
     unreadNotificationCount,
   } = useUserNotifications({ enableReviewPrompt: true });
   const [openDropdown, setOpenDropdown] = useState(null);
+  const [noticeVendor, setNoticeVendor] = useState(null);
+  const vendorSlug = pathname.match(/^\/vendor\/([^/]+)/)?.[1] || "";
+  useEffect(() => {
+    let active = true;
+    setNoticeVendor(null);
+    if (vendorSlug) fetchVendorProfileBySlug(decodeURIComponent(vendorSlug)).then(vendor => { if (active) setNoticeVendor({ slug: vendorSlug, vendor }); }).catch(() => { if (active) setNoticeVendor({ slug: vendorSlug, vendor: null }); });
+    return () => { active = false; };
+  }, [vendorSlug]);
+  const vendorNotice = noticeVendor?.slug === vendorSlug ? noticeVendor.vendor : null;
+  const vendorDateMinimum = vendorNotice ? getAdvanceNotice([vendorNotice]).minDate : "";
+  const dateAvailabilityUnknown = Boolean(vendorSlug && !vendorNotice);
   const [isActionMenuOpen, setIsActionMenuOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [draftDate, setDraftDate] = useState(null);
   const [draftTime, setDraftTime] = useState("");
+  const draftDateValue = draftDate ? `${draftDate.getFullYear()}-${String(draftDate.getMonth()+1).padStart(2,'0')}-${String(draftDate.getDate()).padStart(2,'0')}` : '';
+  const noticeTimeInvalid = Boolean(vendorNotice && draftDateValue && draftTime && !selectionMeetsAdvanceNotice(draftDateValue, draftTime, [vendorNotice]));
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const today = new Date();
     return new Date(today.getFullYear(), today.getMonth(), 1);
   });
+  const vendorBookingDates = useBookingCalendar(vendorNotice ? [vendorNotice] : [], calendarMonth, openDropdown === "delivery" && Boolean(vendorNotice));
   const [draftAttendeeCount, setDraftAttendeeCount] = useState(0);
   const [draftAttendeeInput, setDraftAttendeeInput] = useState("");
   const [draftEventName, setDraftEventName] = useState("");
@@ -273,6 +289,8 @@ export default function CommonNavbar({ hideLogo = false, className = "" }) {
   const actionMenuItems = isLoggedIn ? commonProfileMenuItems : guestMenuItems;
 
   const applyDeliverySelection = () => {
+    const dateValue = draftDate ? `${draftDate.getFullYear()}-${String(draftDate.getMonth()+1).padStart(2,'0')}-${String(draftDate.getDate()).padStart(2,'0')}` : '';
+    if (dateAvailabilityUnknown || noticeTimeInvalid || (dateValue && vendorNotice && vendorBookingDates[dateValue] !== true) || (dateValue && vendorDateMinimum && dateValue < vendorDateMinimum)) return;
     const nextDeliveryDate = isPastDate(draftDate) ? null : draftDate;
 
     setDeliveryDate(nextDeliveryDate);
@@ -509,6 +527,10 @@ export default function CommonNavbar({ hideLogo = false, className = "" }) {
             <div ref={dropdownRef}>
               <CommonNavbarFilters
                 calendarMonth={calendarMonth}
+                vendorBookingDates={vendorNotice ? vendorBookingDates : null}
+                vendorDateMinimum={vendorDateMinimum}
+                dateAvailabilityUnknown={dateAvailabilityUnknown}
+                noticeTimeInvalid={noticeTimeInvalid}
                 deliveryLabel={deliveryLabel}
                 draftAttendeeCount={draftAttendeeCount}
                 draftAttendeeInput={draftAttendeeInput}

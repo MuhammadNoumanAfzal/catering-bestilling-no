@@ -9,6 +9,7 @@ import {
 } from "react-icons/fi";
 import { LiaBicycleSolid } from "react-icons/lia";
 import { useTranslation } from "react-i18next";
+import { displayProductRating } from "../utils/productRating.js";
 
 const DAY_INDEX_BY_KEY = {
   0: 0,
@@ -225,8 +226,8 @@ const formattedUnitPrice = formatMoney(unitPrice);
         <MetricCard
           icon={<FiStar className="fill-[#f4b400] text-[#f4b400]" />}
           label={t("menu.rating")}
-          value={`${vendor.rating} / 5`}
-          subvalue={vendor.reviewCount ? t("vendor.reviewsCount", { count: vendor.reviewCount }) : ""}
+          value={displayProductRating(menuItem.rating) ? `${displayProductRating(menuItem.rating)} / 5` : (/^(no|nb|nn)/i.test(i18n.resolvedLanguage || i18n.language || "") ? "Ingen vurderinger" : "No reviews yet")}
+          subvalue=""
         />
         <MetricCard
           icon={<FiMapPin />}

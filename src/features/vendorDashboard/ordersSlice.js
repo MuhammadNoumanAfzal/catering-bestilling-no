@@ -108,6 +108,7 @@ const FETCH_CLIENT_ORDER_DETAIL_QUERY = `
   query GetClientOrderDetail($orderId: ID!) {
     clientOrder(id: $orderId) {
       id
+      invoiceNumber
       status
       statuses {
         status
@@ -573,7 +574,7 @@ function mapListOrder(node) {
     orderedDate: formatDate(node.createdOn),
     deliveredDate: formatDate(node.eventDate || node.dueDate || draftOverride?.eventDate),
     location: node.deliveryAddressStr || draftOverride?.deliveryAddressStr || "Not provided",
-    invoiceId: node.invoiceNumber || "",
+    invoiceId: node.invoiceNumber || (node.id ? `INV-${node.id}` : ""),
     image: node.vendor?.coverPhotoUrl || node.vendor?.logoUrl || "/home/hero1.webp",
     subtotal: formatAmount(node.pricing?.subtotal ?? node.totalAmount),
     taxAmount: formatAmount(node.pricing?.taxAmount ?? node.taxAmount),
@@ -798,7 +799,7 @@ export const fetchClientOrderDetail = createAsyncThunk(
           deliverySuite: orderNode.deliverySuite || draftOverride?.deliverySuite || "",
           deliveryCity: orderNode.deliveryCity || draftOverride?.deliveryCity || "",
           deliveryPostalCode: orderNode.deliveryPostalCode || draftOverride?.deliveryPostalCode || "",
-          invoiceId: orderNode.invoiceNumber || "",
+          invoiceId: orderNode.invoiceNumber || (orderNode.id ? `INV-${orderNode.id}` : ""),
           orderNotes: orderNode.orderNotes || "",
           eventTime: orderNode.eventTime || draftOverride?.eventTime || "",
           image: heroImage,

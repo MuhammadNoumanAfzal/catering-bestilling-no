@@ -326,12 +326,12 @@ export default function SignUpPage() {
             {t("auth.signUp.agreementPrefix")}{" "}
             <Link
               to="/terms-and-conditions"
-              className="font-semibold text-[#c85f33]"
+              className="font-bold text-[#c85f33] hover:text-[#a84720] hover:underline"
             >
               {t("auth.signUp.terms")}
             </Link>{" "}
             {t("auth.signUp.agreementJoiner")}{" "}
-            <Link to="/privacy-policy" className="font-semibold text-[#c85f33]">
+            <Link to="/privacy-policy" className="font-bold text-[#c85f33] hover:text-[#a84720] hover:underline">
               {t("auth.signUp.privacy")}
             </Link>
             {t("auth.signUp.agreementSuffix")}
