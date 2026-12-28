@@ -56,11 +56,11 @@ export const FETCH_PRODUCT_QUERY = `
       }
       vendor {
         id
+        acceptsOfferRequests
+        minimumOfferAmount
         status
         applicationStatus
         isPubliclyVisible
-        acceptsOfferRequests
-        minimumOfferAmount
         slug
         name
         logoUrl
