@@ -250,7 +250,7 @@ export function getCheckoutTotals(carts) {
       salesTax: 0,
       addOnsTotal: 0,
       tip: 0,
-      discountAmount: offerDiscount,
+      discountAmount: 0,
       serviceFee: 0,
       grandTotal: 0,
     },
