@@ -13,7 +13,7 @@ export function buildInvoiceRows(order = {}) {
     let quantity = Number(item.quantity ?? 1);
     const unitPrice = parseMoney(item.unitPrice);
     const independent = item.addOnType === "INDEPENDENT";
-    const guestCount = Number(independent ? item.personCount : order.personCount) || 0;
+    const guestCount = Number(item.personCount || order.personCount) || 0;
     const lineTotal = parseMoney(item.lineTotal ?? item.totalPrice);
     const rawAddOnsTotal = (item.selectedAddons || []).reduce((sum, addon) => sum + parseMoney(addon.totalPrice), 0);
     const perPerson = ["per-person", "per_person", "PER_PERSON"].includes(item.pricingType);

@@ -51,7 +51,11 @@ export async function fetchModificationPreview(send, variables) {
 export function buildOrderModificationPreviewInput(order, form) {
  const personCount=Number(form.personCount);
  if(!order?.id || !Number.isInteger(personCount) || personCount<1 || !/^\d{4}$/.test(form.postalCode?.trim()||"") || !form.address?.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(form.date||'') || !/^\d{2}:\d{2}(:\d{2})?$/.test(form.time||'') || !form.city?.trim()) return null;
- return {personCount,deliveryPostalCode:form.postalCode.trim(),deliveryAddress:form.address.trim(),deliverySuite:String(form.addressLine2||'').trim(),deliveryCity:form.city.trim(),eventDate:form.date,eventTime:form.time};
+ const base = {personCount,deliveryPostalCode:form.postalCode.trim(),deliveryAddress:form.address.trim(),deliverySuite:String(form.addressLine2||'').trim(),deliveryCity:form.city.trim(),eventDate:form.date,eventTime:form.time};
+ if (Array.isArray(form.items) && form.items.length > 0) {
+  base.items = form.items;
+ }
+ return base;
 }
 export function orderModificationAmounts(preview, fallback) {
  const number=value=>value==null || value==="" || !Number.isFinite(Number(value))?null:Number(value);

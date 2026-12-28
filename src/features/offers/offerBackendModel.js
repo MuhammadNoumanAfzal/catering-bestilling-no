@@ -11,17 +11,37 @@ export function normalizeOfferPreview(preview) {
   if (!pricing || preview.currency !== 'NOK' || pricing.currency !== 'NOK' || !Array.isArray(preview.items) || !preview.items.length) throw new Error('Offer pricing unavailable');
   const food = amount(preview.offerBinding?.foodTotal, 'bound food');
   const merchandise = preview.items.reduce((total, item) => total + amount(item.lineTotal, 'line total'), 0);
-  const addOns = merchandise - food;
   const reportedFood = amount(pricing.foodTotal, 'food total');
   const gross = amount(pricing.grossTotal, 'gross total');
   const delivery = amount(pricing.deliveryFee, 'delivery');
   const tip = amount(pricing.tipAmount, 'tip');
   const shortfall = amount(pricing.minimumOrderShortfall, 'minimum order supplement');
-  const discount = amount(pricing.catalogueDiscount, 'discount');
+  const discount = amount(pricing.discountAmount ?? pricing.catalogueDiscount ?? 0, 'discount');
   const tax = amount(pricing.taxTotal, 'tax');
-  // Never silently swallow charges or apply a catalogue discount twice.
-  if (addOns < -.02 || discount > .02 || (Math.abs(reportedFood-merchandise)>.02 && Math.abs(reportedFood-food)>.02) || Math.abs(gross-(merchandise+delivery+tip+shortfall))>.02 || tax>gross+.02) throw new Error('Offer payable total does not match its lines');
-  return { ...preview, pricing: { ...pricing, subtotal:food, addOnsTotal:Math.max(0,addOns), grandTotal:gross, taxAmount:tax, taxRate:null, pricesIncludeVat:true, deliveryFee:delivery, tipAmount:tip, discountAmount:0, serviceFee:shortfall, minimumOrderShortfall:shortfall } };
+  const discountedMerchandise = Math.max(0, merchandise - discount);
+  const addOns = Math.max(0, discountedMerchandise - food);
+  const grossMatchesDiscounted = Math.abs(gross - (discountedMerchandise + delivery + tip + shortfall)) <= .02;
+  const grossMatchesFood = Math.abs(gross - (food + delivery + tip + shortfall)) <= .02;
+  if ((!grossMatchesDiscounted && !grossMatchesFood) || (Math.abs(reportedFood - food) > .02 && Math.abs(reportedFood - discountedMerchandise) > .02) || tax > gross + .02) {
+    throw new Error('Offer payable total does not match its lines');
+  }
+  return {
+    ...preview,
+    pricing: {
+      ...pricing,
+      subtotal: discount > 0 ? merchandise : food,
+      addOnsTotal: addOns,
+      grandTotal: gross,
+      taxAmount: tax,
+      taxRate: null,
+      pricesIncludeVat: true,
+      deliveryFee: delivery,
+      tipAmount: tip,
+      discountAmount: discount,
+      serviceFee: shortfall,
+      minimumOrderShortfall: shortfall,
+    },
+  };
 }
 export function validatePaymentGuard(guard, known) {
   if (guard?.allowed !== true) throw new Error('Offer payment denied');

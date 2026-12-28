@@ -59,7 +59,7 @@ export default function OfferPriceCard({ request, text, current, permissions, bu
               <dd className="font-semibold tabular-nums">{formatMoney(isTotalBased ? targetTotal : request.targetPricePerPerson, text)}</dd>
             </div>
           )}
-          {quoted && (
+          {quoted && request.status !== 'WITHDRAWN' && (
             <>
               <div className="flex flex-wrap justify-between gap-2 border-t border-[#eee5dc] pt-3">
                 <dt>{text('Food total', 'Mat totalt')}</dt>
@@ -72,7 +72,7 @@ export default function OfferPriceCard({ request, text, current, permissions, bu
             </>
           )}
         </dl>
-        {quoted && <p className="mt-3 flex items-start gap-2 border-t border-[#ebe2d9] pt-3 text-[14px] leading-6"><Clock3 size={15} className="mt-1 shrink-0"/><span>{text('Valid until', 'Gyldig til')}<br/>{dateTime(request.quote.expiresAt,text)}</span></p>}
+        {quoted && request.status !== 'WITHDRAWN' && <p className="mt-3 flex items-start gap-2 border-t border-[#ebe2d9] pt-3 text-[14px] leading-6"><Clock3 size={15} className="mt-1 shrink-0"/><span>{text('Valid until', 'Gyldig til')}<br/>{dateTime(request.quote.expiresAt,text)}</span></p>}
         {!current && ['OFFERED','ACCEPTED'].includes(request.status) && <p role="status" className="mt-3 rounded-lg bg-amber-50 p-3 text-[14px]! text-amber-900">{timing==='scheduled' ? <>{text('Available from', 'Tilgjengelig fra')} {dateTime(request.quote?.startsAt,text)}</> : timing==='expired' ? text('This offer has expired.', 'Tilbudet er utl\u00f8pt.') : text('This offer is not active. Refresh for the latest status.', 'Tilbudet er ikke aktivt. Oppdater for siste status.')}</p>}
         {request.status==='WAITING_FOR_VENDOR' && <p className="mt-3 flex items-start gap-2 border-t border-[#ebe2d9] pt-3 text-[14px] leading-6"><Clock3 size={15} className="mt-1 shrink-0"/><span>{text('Reply by', 'Svar innen')}<br/>{dateTime(request.responseDueAt,text)}</span></p>}
         {checkoutAction && <button type="button" data-offer-checkout disabled={busy||Boolean(error)} onClick={onAccept} className="mt-2.5 inline-flex w-full items-center justify-center gap-2 rounded-md bg-[#c65320] px-[13px] py-[9px] text-[14px]! font-semibold text-white hover:bg-[#a84218] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#cf6e38]">

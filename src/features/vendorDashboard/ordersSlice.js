@@ -750,18 +750,15 @@ export const fetchClientOrderDetail = createAsyncThunk(
 
       const resolvedGrandTotal = resolveOrderGrandTotal(orderNode, addOnsTotal);
 
-      const modifiedItems =
-        mapBackendModifiedItems(orderNode.modifiedItems, heroImage) ||
-        mapModificationCards(statuses, heroImage);
-      const resolvedModifiedItems =
-        modifiedItems.length > 0 ? modifiedItems : mapModificationCards(statuses, heroImage);
-
       const pendingVendorAdjustment = orderNode.pendingVendorAdjustment || null;
       const latestVendorAdjustment = orderNode.latestVendorAdjustment || null;
       const hasPendingVendorAdjustment = hasOpenPendingVendorAdjustment(orderNode);
       const pendingModificationRequest = orderNode.pendingModificationRequest || null;
       const latestModificationRequest = orderNode.latestModificationRequest || null;
       const hasPendingClientModification = hasOpenPendingClientModification(orderNode);
+      const resolvedModifiedItems = hasPendingVendorAdjustment
+        ? mapBackendModifiedItems(orderNode.modifiedItems, heroImage)
+        : [];
       const hasPendingChanges =
         resolvedModifiedItems.length > 0 ||
         hasPendingVendorAdjustment ||

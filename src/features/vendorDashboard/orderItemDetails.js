@@ -9,6 +9,12 @@ export function getOrderDisplayGuestCount(order, fallback = 1) {
   if (items.length && items.every((item) => item.addOnType === "INDEPENDENT")) {
     return Math.max(1, ...items.map((item) => Number(item.personCount) || 1));
   }
+  const perItemCounts = items
+    .map((item) => Number(item.personCount))
+    .filter((count) => Number.isFinite(count) && count > 0);
+  if (perItemCounts.length > 1 && new Set(perItemCounts).size > 1) {
+    return perItemCounts.reduce((sum, count) => sum + count, 0);
+  }
   return Number(order?.personCount) || Number(fallback) || 1;
 }
 

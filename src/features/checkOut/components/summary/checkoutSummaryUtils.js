@@ -190,7 +190,12 @@ export function getVendorTotals(cart) {
   const addOnsGrossTotal = cart.orderSummary.items
     .filter((item) => item?.isAddOn)
     .reduce((sum, item) => sum + getItemPrice(item, cart.orderSummary.personCount), 0);
-  const qualifyingAmount = mainItemsGrossTotal + addOnsGrossTotal;
+  const offerDiscount = Math.max(
+    0,
+    Number(cart?.orderSummary?.offer?.discountAmount || 0),
+  );
+  const discountedMainGross = Math.max(0, mainItemsGrossTotal - offerDiscount);
+  const qualifyingAmount = discountedMainGross + addOnsGrossTotal;
   const freeDeliveryOver = firstPositiveAmount(
     cart.vendor.freeDeliveryOverAmount,
     cart.vendor.deliverySettings?.freeDeliveryOver,
@@ -204,7 +209,7 @@ export function getVendorTotals(cart) {
         cart.vendor.deliverySettings?.baseDeliveryFee,
         cart.vendor.deliveryFee,
       );
-  const subtotalExVat = mainItemsGrossTotal / (1 + SALES_TAX_RATE);
+  const subtotalExVat = discountedMainGross / (1 + SALES_TAX_RATE);
   const addOnsExVat = addOnsGrossTotal / (1 + SALES_TAX_RATE);
   const salesTax = qualifyingAmount - subtotalExVat - addOnsExVat;
   const tipValue = getTipValue(cart.orderSummary, qualifyingAmount);
@@ -217,7 +222,7 @@ export function getVendorTotals(cart) {
     pricesIncludeVat: true,
     addOnsTotal: addOnsGrossTotal,
     tipValue,
-    discountAmount: 0,
+    discountAmount: offerDiscount,
     serviceFee: 0,
     grandTotal,
   };
@@ -245,7 +250,7 @@ export function getCheckoutTotals(carts) {
       salesTax: 0,
       addOnsTotal: 0,
       tip: 0,
-      discountAmount: 0,
+      discountAmount: offerDiscount,
       serviceFee: 0,
       grandTotal: 0,
     },

@@ -1,10 +1,10 @@
 import { deliveryLabel, formatMoney } from './offerFormat';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { CalendarDays, Send, Tag, Users, X } from 'lucide-react';
+import { CalendarDays, CheckCircle2, Send, Tag, Users, X } from 'lucide-react';
 import { useAuth } from '../auth';
 import { offerRequest, newIdempotencyKey, offersEnabled } from './offerApi';
-import { hasContactDetails, validQuote, quoteInputError } from './offerModel';
+import { hasContactDetails, validQuote, quoteInputError, OPEN_STATUSES } from './offerModel';
 import { useOfferText, offerError } from './offerText';
 import { fetchVendors } from '../vendor/api/vendorService';
 import { adaptApiVendorToProfile } from '../vendor/api/vendorMappers';
@@ -19,7 +19,18 @@ export default function RequestOfferButton({vendor,menu,summary,items,eligible=t
  const text=useOfferText(),{isLoggedIn}=useAuth(),navigate=useNavigate(),location=useLocation();
  const [open,setOpen]=useState(false),[message,setMessage]=useState(''),[target,setTarget]=useState(''),[postcode,setPostcode]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [targetInputError,setTargetInputError]=useState('');
+ const [existingOpenOffer,setExistingOpenOffer]=useState(null);
  const [coverage,setCoverage]=useState(null),[coverageLoading,setCoverageLoading]=useState(false),[coverageFailed,setCoverageFailed]=useState(false),[coverageAttempt,setCoverageAttempt]=useState(0);
+ useEffect(()=>{
+  if(!isLoggedIn||!vendor?.id){setExistingOpenOffer(null);return;}
+  let active=true;
+  offerRequest('list',{page:1}).then(page=>{
+   if(!active)return;
+   const match=(page?.items||[]).find(item=>String(item?.vendor?.id)===String(vendor.id)&&OPEN_STATUSES.has(item.status));
+   setExistingOpenOffer(match||null);
+  }).catch(()=>{});
+  return ()=>{active=false;};
+ },[isLoggedIn,vendor?.id]);
  const loadCoverage=useCallback(async()=>{
   const vendors=await fetchVendors();
   const current=vendors.find(candidate=>String(candidate.id)===String(vendor.id));
@@ -90,8 +101,8 @@ export default function RequestOfferButton({vendor,menu,summary,items,eligible=t
    productId: item.productId,
    quantity: item.quantity,
    personCount: item.guests,
-   ...(item.selectedOptions ? { selectedOptions: item.selectedOptions } : {}),
-   ...(item.selectedAddons ? { selectedAddons: item.selectedAddons } : {}),
+   selectedOptions: item.selectedOptions || {},
+   selectedAddons: Array.isArray(item.selectedAddons) ? item.selectedAddons : [],
   }));
   const maxGuests = Math.max(1, ...cartMainItems.map((i) => i.guests));
   const input={
@@ -114,7 +125,8 @@ export default function RequestOfferButton({vendor,menu,summary,items,eligible=t
    if(!isVendorAvailableForPostalCode(freshCoverage,postcode)){
     setError(text('This vendor does not deliver to this postcode. Choose a postcode in their delivery area.','Leverand\u00f8ren leverer ikke til dette postnummeret. Velg et postnummer i leveringsomr\u00e5det.'));return;
    }
-   await offerRequest('create',{input:{...input,idempotencyKey:keys.current.get(signature)}});
+   const created=await offerRequest('create',{input:{...input,idempotencyKey:keys.current.get(signature)}});
+   if(created?.id)setExistingOpenOffer(created);
    dialog.current?.close();setOpen(false);setMessage('');setTarget('');setTargetInputError('');setError('');button.current?.focus();
    void showOfferSuccessToast(text('Offer request sent. A confirmation email will be sent to your inbox.','Tilbudsforesp\u00f8rselen er sendt. En bekreftelse sendes til e-postadressen din.'));
   }
@@ -122,7 +134,14 @@ export default function RequestOfferButton({vendor,menu,summary,items,eligible=t
  }
  function close(){if(!pending.current){setOpen(false);button.current?.focus();}}
  return <div className="offer-request-entry">
-  {meetsMinimumAmount ? (
+  {existingOpenOffer ? (
+   <>
+    <button ref={button} type="button" className="offer-button request full cursor-pointer !border-[#1c7a42] !bg-[#eefaf2] !text-[#1c7a42]" onClick={()=>navigate(`/my-offers/${encodeURIComponent(existingOpenOffer.id)}`)}>
+     <CheckCircle2 size={16}/>{text('Offer sent — View request','Tilbudsforespørsel sendt — Se forespørsel')}
+    </button>
+    <p>{text('You already have an active offer request with this vendor.','Du har allerede en aktiv tilbudsforespørsel hos denne leverandøren.')}</p>
+   </>
+  ) : meetsMinimumAmount ? (
    <button ref={button} type="button" className="offer-button request full cursor-pointer" disabled={!ready} onClick={()=>{
     if(!isLoggedIn){navigate('/signin',{state:{from:location}});return;}
     setPostcode(/^\d{4}$/.test(String(summary.deliveryAddress||''))?String(summary.deliveryAddress):'');setError('');setCoverage(null);setCoverageLoading(true);setCoverageFailed(false);setOpen(true);
@@ -132,7 +151,7 @@ export default function RequestOfferButton({vendor,menu,summary,items,eligible=t
     {text(`Add ${shortfall.toLocaleString('nb-NO')} kr more to request an offer.`, `Legg til ${shortfall.toLocaleString('nb-NO')} kr mer for å be om tilbud.`)}
    </p>
   )}
-  {meetsMinimumAmount && <p>{ready?text('Get a personal price before you order.','Få en personlig pris før du bestiller.'):text('Choose date, time and number of guests first.','Velg dato, tid og antall gjester først.')}</p>}
+  {!existingOpenOffer && meetsMinimumAmount && <p>{ready?text('Get a personal price before you order.','Få en personlig pris før du bestiller.'):text('Choose date, time and number of guests first.','Velg dato, tid og antall gjester først.')}</p>}
  <dialog ref={dialog} className="offer-dialog" onCancel={e=>{e.preventDefault();close();}} onClose={()=>setOpen(false)} aria-labelledby="request-offer-title"><form onSubmit={submit}><header><div><p className="offers-eyebrow">{vendor.name}</p><h2 id="request-offer-title">{text('Request an offer','Be om tilbud')}</h2></div><button type="button" className="offer-close cursor-pointer" disabled={busy} onClick={close} aria-label={text('Close','Lukk')}><X size={20}/></button></header>
  <div className="offer-request-summary"><Tag size={22}/><div className="w-full space-y-1.5">
   <div className="offer-meta"><span><CalendarDays size={13}/>{deliveryLabel(summary.deliveryDate,text)} · {summary.deliveryTime} {text('(Norway time)','(norsk tid)')}</span></div>

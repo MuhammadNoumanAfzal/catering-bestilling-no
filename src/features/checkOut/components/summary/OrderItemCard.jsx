@@ -35,7 +35,7 @@ export default function OrderItemCard({
   return (
     <div className="rounded-[10px] bg-[#fffdfa] p-2.5">
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <p className="text-[13px] font-semibold text-[#2c2c2c]">
             {item.name}
           </p>
@@ -47,8 +47,8 @@ export default function OrderItemCard({
           {item.addOnType === "INDEPENDENT" && item.pricingType !== "per-person" && <p className="mt-0.5 text-[12px] text-[#8b8580]">{t("vendor.qty", { count: item.quantity })}</p>}
         </div>
 
-        <div className="text-right">
-          <p className="text-[13px] font-semibold text-[#252525]">
+        <div className="shrink-0 text-right">
+          <p className="whitespace-nowrap text-[13px] font-semibold tabular-nums text-[#252525]">
             {formatCurrency(item.effectivePrice)}
           </p>
           <button

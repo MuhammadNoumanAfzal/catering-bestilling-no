@@ -442,7 +442,7 @@ const no = {
     usingPlatformBodyOne:
       "Du kan bruke GoCatering til å bla gjennom menyer, sammenligne leverandører, sende bestillingsforespørsler og administrere kontodetaljene dine.",
     usingPlatformBodyTwo:
-      "Du samtykker i å oppgi nåyaktig booking-, kontakt- og leveringsinformasjon når du oppretter en konto eller legger inn en bestilling.",
+      "Du samtykker i å oppgi nøyaktig booking-, kontakt- og leveringsinformasjon når du oppretter en konto eller legger inn en bestilling.",
     ordersTitle: "Bestillinger og tilgjengelighet",
     ordersBodyOne:
       "Tilgjengelighet på menyer, priser, ledetider og leveringsvinduer kan variere etter leverandør, sted og arrangementsdato.",
@@ -789,7 +789,7 @@ const no = {
     spotsLeft: "{{count}} plass igjen",
     spotsLeft_other: "{{count}} plasser igjen",
     stepTwo: "Steg 2",
-    fineTuneTime: "Finjuster nåyaktig tidspunkt",
+    fineTuneTime: "Finjuster nøyaktig tidspunkt",
     timeBetween: "Velg et 15-minutters tidspunkt mellom {{start}} og {{end}}.",
     availabilityHint:
       "Leverandøren er tilgjengelig mellom {{start}} og {{end}} for dette valget.",
@@ -850,8 +850,8 @@ const no = {
     requestSubmittedText:
       "Foresp\u00f8rselen din ble sendt. Teamet v\u00e5rt vil gjennomg\u00e5 den og kontakte deg snart.",
     removeItemTitle: "Fjerne vare?",
-    removeNamedItemText: 'Fjerne "{{itemName}}" fra handlekurvenå',
-    removeGenericItemText: "Fjerne denne varen fra handlekurvenå",
+    removeNamedItemText: 'Fjerne "{{itemName}}" fra handlekurven?',
+    removeGenericItemText: "Fjerne denne varen fra handlekurven?",
     removeConfirm: "Ja, fjern den",
     keepIt: "Behold den",
     placeOrderTitle: "Legg inn bestilling nå?",

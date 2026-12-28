@@ -4,7 +4,7 @@ export const PAYMENT_CHECKOUT_QUERY = `query BrandedPaymentOrder($id: ID!) {
  clientOrder(id:$id) { id invoiceNumber status customerPaymentStatus dinteroSessionId grandTotal dueAmount currency eventDate eventTime deliveryAddress deliveryCity deliveryPostalCode
  vendor { name logoUrl }
  items { id productName quantity personCount addOnType lineTotal }
- pricing { subtotal taxAmount deliveryFee addOnsTotal tipAmount grandTotal amountPaid amountDue pricesIncludeVat }
+ pricing { subtotal taxAmount deliveryFee addOnsTotal tipAmount discountAmount grandTotal amountPaid amountDue pricesIncludeVat }
  }
 }`;
 export function paymentPagePath(orderId) { return "/payment/"+encodeURIComponent(String(orderId)); }

@@ -108,7 +108,15 @@ export default function VendorOrdersPage() {
   }, [routeOrderId, location.state, location.search, navigate]);
 
   useEffect(() => {
-    if (!openOrderId || (!routeOrderId && normalizedOrders.length === 0) || selectedOrder) {
+    if (!openOrderId) {
+      openedRouteOrderRef.current = null;
+      if (selectedOrder) {
+        setSelectedOrder(null);
+      }
+      return;
+    }
+
+    if ((!routeOrderId && normalizedOrders.length === 0) || selectedOrder) {
       return;
     }
 
@@ -696,6 +704,10 @@ export default function VendorOrdersPage() {
           />
         </div>
       </section></>}
+
+      {routeOrderId && !isModifyPage && !selectedOrder ? (
+        <OrdersLoadingState rows={3} columns={2} />
+      ) : null}
 
       <OrderDetailsModal
         page

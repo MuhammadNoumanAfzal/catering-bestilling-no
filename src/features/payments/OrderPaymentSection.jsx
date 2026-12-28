@@ -9,7 +9,16 @@ import {createDinteroClient,paymentState} from "./dinteroClient.js";
 const client=createDinteroClient(graphqlRequest);
 export default function OrderPaymentSection({orderId}) {return <OrderPaymentContent key={String(orderId)} orderId={orderId}/>;}
 function OrderPaymentContent({orderId}) {
- const {t}=useTranslation(); const location=useLocation(); const navigate=useNavigate();
+ const {t,i18n}=useTranslation(); const location=useLocation(); const navigate=useNavigate();
+ const nb=/^(no|nb|nn)/i.test(i18n.resolvedLanguage||i18n.language);
+ const formatPaidMethod=raw=>{
+  const upper=String(raw||'').trim().toUpperCase();
+  if(['CARD','KORT','CREDIT_CARD','DEBIT_CARD','PAYMENT_CARD'].includes(upper))return nb?'Kort':'Card';
+  if(upper==='VIPPS')return 'Vipps';
+  if(['INVOICE','CORPORATE_INVOICE','FAKTURA','B2B_INVOICE','PAY_BY_INVOICE'].includes(upper))return nb?'Faktura':'Invoice';
+  if(upper==='KLARNA')return 'Klarna';
+  return '';
+ };
  const returned=new URLSearchParams(location.search).get("payment")==="dintero";
  const [order,setOrder]=useState(null),[error,setError]=useState(false),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[revision,setRevision]=useState(0);
  const paying=useRef(false);
@@ -40,7 +49,7 @@ function OrderPaymentContent({orderId}) {
  <span className={"mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl " + (["paid","reserved"].includes(state) && !error ? "bg-[#edf6ef] text-[#39834e]" : "bg-[#fff3e9] text-[#c56636]")} aria-hidden="true">{state === "paid" && !error ? <FiCheckCircle size={17}/> : <FiCreditCard size={17}/>}</span>
  <div className="min-w-0 flex-1">
  <h3 className="text-sm font-semibold leading-5 text-[#302923]">{t(!loading && !error && ["paid","reserved","released"].includes(state) ? "dintero."+state : "dintero.title")}</h3>
- {["paid","reserved"].includes(state) && !loading && !error ? <p className="mt-0.5 text-xs leading-5 text-[#82766b]">{state === "reserved" ? t("dintero.reservedHint") : "Dintero"}</p> : <p className="mt-1 text-[13px] leading-5 text-[#776b60]">{t(loading?"dintero.checking":error?"dintero.error":"dintero."+state)}</p>}
+ {["paid","reserved"].includes(state) && !loading && !error ? <p className="mt-0.5 text-xs leading-5 text-[#82766b]">{state === "reserved" ? t("dintero.reservedHint") : [formatPaidMethod(order?.paymentMethod), nb ? "Status: Betalt" : "Status: Paid"].filter(Boolean).join(" · ")}</p> : <p className="mt-1 text-[13px] leading-5 text-[#776b60]">{t(loading?"dintero.checking":error?"dintero.error":"dintero."+state)}</p>}
  {!loading && !error && ["pending","retry"].includes(state) ? <button type="button" disabled={busy} onClick={pay} className="mt-3 rounded-xl bg-[#c96432] px-4 py-2.5 text-[13px] font-semibold text-white transition hover:bg-[#b35629] disabled:opacity-50">{t(busy?"dintero.opening":state==="retry"?"dintero.retryButton":"dintero.pay")}</button>:null}
  </div>
  {!["paid","released"].includes(state) || error ? <button type="button" disabled={loading||busy} onClick={()=>{setLoading(true);setError(false);setRevision(value=>value+1);}} title={t("dintero.refresh")} aria-label={t("dintero.refresh")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#e7dfd7] text-[#7d7065] hover:bg-[#faf7f3] disabled:opacity-40"><FiRefreshCw size={15} className={loading ? "animate-spin" : ""}/></button> : null}

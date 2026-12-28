@@ -7,8 +7,9 @@ export { useAuth as useOfferAuth } from '../auth/hooks/useAuth';
 export function requestOfferGraphql(query, variables) { return graphqlRequest({query, variables}); }
 
 export async function storeAcceptedOffer(cart,customerId,text) {
- const {writeOrderSummary,readOrderSummary}=await import('../vendor/utils/orderSummaryStorage');
- const existing=readOrderSummary(cart.vendor);
+ const {writeOrderSummary,readOrderSummary,readAllStoredOrderSummaries,clearStoredOrderSummary}=await import('../vendor/utils/orderSummaryStorage');
+ const sameVendorCarts=readAllStoredOrderSummaries().filter(entry=>String(entry?.vendor?.id)===String(cart.vendor.id)||String(entry?.vendor?.slug)===String(cart.vendor.slug));
+ const existing=sameVendorCarts.find(entry=>entry?.orderSummary?.items?.length)?.orderSummary||readOrderSummary(cart.vendor);
  const sameOffer=existing.offer&&String(existing.offer.customerId)===String(customerId)&&String(existing.offer.requestId)===String(cart.orderSummary.offer.requestId)&&String(existing.offer.quoteRevision)===String(cart.orderSummary.offer.quoteRevision)&&cartSignature(existing)===cartSignature(cart.orderSummary);
  if(existing.items?.length&&!sameOffer){
   const decision=await confirmOfferAction({
@@ -20,6 +21,11 @@ export async function storeAcceptedOffer(cart,customerId,text) {
   if(!decision.isConfirmed)return false;
  }
 
+ for(const entry of sameVendorCarts){
+  if(entry?.vendor?.slug && entry.vendor.slug !== cart.vendor.slug){
+   clearStoredOrderSummary(entry.vendor.slug);
+  }
+ }
  for(const key of ["checkout-form-draft"]) window.sessionStorage.removeItem(key);
  writeOrderSummary(cart.vendor,{...cart.orderSummary,offer:{...cart.orderSummary.offer,customerId:String(customerId)}});
  return true;

@@ -35,10 +35,18 @@ export function cartSignature(summary) {
   })));
 }
 export function offerMatchesCheckout(binding, cart, form) {
-  return Boolean(binding && binding.vendorId === String(cart.vendor.id) && binding.deliveryDate === form.date &&
-    binding.deliveryTime.slice(0,5) === String(form.time || '').slice(0,5) &&
-    binding.personCount === Number(cart.orderSummary.personCount) && binding.personCount === Number(form.personCount ?? cart.orderSummary.personCount) && binding.postalCode === String(form.deliveryPostalCode || '') &&
-    binding.itemsSignature === cartSignature(cart.orderSummary));
+  if (!binding || binding.vendorId !== String(cart.vendor.id)) return false;
+  if (binding.deliveryDate !== form.date) return false;
+  if (binding.deliveryTime.slice(0, 5) !== String(form.time || '').slice(0, 5)) return false;
+  const formPostal = String(form.deliveryPostalCode || cart.orderSummary.deliveryAddress || '').trim();
+  if (binding.postalCode && formPostal && binding.postalCode !== formPostal) return false;
+  if (binding.itemsSignature !== cartSignature(cart.orderSummary)) return false;
+  const mainItems = (cart.orderSummary.items || []).filter(item => !item.isAddOn);
+  if (mainItems.length > 1) {
+    const sumGuests = mainItems.reduce((sum, item) => sum + Number(item.personCount || 0), 0);
+    return sumGuests === Number(binding.personCount) || Number(cart.orderSummary.personCount) === Number(binding.personCount);
+  }
+  return binding.personCount === Number(cart.orderSummary.personCount) && binding.personCount === Number(form.personCount ?? cart.orderSummary.personCount);
 }
 export function restoreCatalogueSummary(summary) {
   return { ...summary, suspendedOffer: summary.offer || summary.suspendedOffer || null, offer: null, offerRemoved:true, pricing: null, availability: null, previewItems: [],
@@ -47,18 +55,63 @@ export function restoreCatalogueSummary(summary) {
 export function acceptedOfferCart(request) {
   if (request?.status !== 'ACCEPTED' || !isOfferCurrent(request) || !request.checkoutSnapshot?.items?.length || !request.checkoutSnapshot.vendor?.slug) throw new Error('Invalid accepted offer snapshot.');
   const snapshot = request.checkoutSnapshot;
-  const main=snapshot.items.filter(item=>!item.isAddOn);
-  if(main.length!==1 || Number(main[0].quantity)!==1 || main[0].pricingType!=="per-person" || Number(main[0].unitPrice)!==Number(request.quote.pricePerPerson) || snapshot.items.some(item=>!Number.isFinite(Number(item.catalogueUnitPrice)) || Number(item.catalogueUnitPrice)<=0)) throw new Error("Invalid negotiated cart prices.");
+  const main = snapshot.items.filter(item => !item.isAddOn);
+  const isTotalBased = main.length > 1 || (request.quote?.totalPrice != null && Number(request.quote.totalPrice) > 0 && Number(request.normalTotal || 0) > 0);
+  if (main.length < 1 || snapshot.items.some(item => !Number.isFinite(Number(item.catalogueUnitPrice)) || Number(item.catalogueUnitPrice) <= 0)) {
+    throw new Error("Invalid negotiated cart prices.");
+  }
+  if (!isTotalBased && (main.length !== 1 || Number(main[0].quantity) !== 1 || main[0].pricingType !== "per-person" || Number(main[0].unitPrice) !== Number(request.quote.pricePerPerson))) {
+    throw new Error("Invalid negotiated cart prices.");
+  }
   if (!Number.isSafeInteger(Number(request.personCount)) || Number(request.personCount) <= 0) throw new Error('Invalid agreed guest count.');
-  const items = snapshot.items.map(item => ({ ...item, ...(!item.isAddOn ? {personCount:Number(request.personCount)} : {}), id: item.id || item.productId, price: 0, details: [], isAddOn: Boolean(item.isAddOn) }));
-  const summary = { items, deliveryDate: request.deliveryDate, deliveryTime: request.deliveryTime, personCount: request.personCount, deliveryAddress: request.postalCode, tipRate:0, vendorNote:'', pricing:null, previewItems:[], availability:null };
-  summary.offer = { requestId:request.id, requestRevision:request.revision, quoteRevision:request.quote.revision, expiresAt:request.quote.expiresAt, startsAt:request.quote.startsAt, vendorId:String(snapshot.vendor.id), deliveryDate:request.deliveryDate, deliveryTime:request.deliveryTime, personCount:request.personCount, postalCode:request.postalCode, itemsSignature:cartSignature(summary), pricePerPerson:request.quote.pricePerPerson };
-  return { vendor:snapshot.vendor, orderSummary:summary };
+  const items = snapshot.items.map(item => {
+    const itemPersonCount = item.isAddOn ? null : Number(item.personCount || request.personCount || 1);
+    return {
+      ...item,
+      ...(!item.isAddOn ? { personCount: itemPersonCount } : {}),
+      id: item.id || item.productId,
+      price: 0,
+      details: [],
+      isAddOn: Boolean(item.isAddOn),
+    };
+  });
+  const normalTotal = Number(request.normalTotal || snapshot.normalTotal || 0) || undefined;
+  const agreedTotal = Number(request.quote?.totalPrice || request.agreedTotal || snapshot.agreedTotal || 0) || undefined;
+  const discountAmount = Number(request.quote?.discountAmount ?? request.discountAmount ?? snapshot.discountAmount ?? 0) || 0;
+  const summary = { items, deliveryDate: request.deliveryDate, deliveryTime: request.deliveryTime, personCount: request.personCount, deliveryAddress: request.postalCode, tipRate: 0, vendorNote: '', pricing: null, previewItems: [], availability: null };
+  summary.offer = {
+    requestId: request.id,
+    requestRevision: request.revision,
+    quoteRevision: request.quote.revision,
+    expiresAt: request.quote.expiresAt,
+    startsAt: request.quote.startsAt,
+    vendorId: String(snapshot.vendor.id),
+    deliveryDate: request.deliveryDate,
+    deliveryTime: request.deliveryTime,
+    personCount: request.personCount,
+    postalCode: request.postalCode,
+    itemsSignature: cartSignature(summary),
+    pricePerPerson: request.quote.pricePerPerson,
+    ...(normalTotal ? { normalTotal } : {}),
+    ...(agreedTotal ? { agreedTotal } : {}),
+    discountAmount,
+  };
+  return { vendor: snapshot.vendor, orderSummary: summary };
 }
 
-export function verifyOfferPreview(preview,offer) {
- const evidence=preview?.offerBinding;
- const expectedFood=Number(offer.pricePerPerson)*offer.personCount;
- const expectedTotal=expectedFood+Number(preview?.pricing?.addOnsTotal||0)+Number(preview?.pricing?.deliveryFee||0)+Number(preview?.pricing?.tipAmount||0)+Number(preview?.pricing?.serviceFee||0);
- return Boolean(preview?.pricing && evidence?.requestId===offer.requestId && evidence?.quoteRevision===offer.quoteRevision && Number.isFinite(Number(evidence?.foodTotal)) && Math.abs(Number(evidence.foodTotal)-expectedFood)<=.02 && Number.isFinite(Number(preview.pricing.grandTotal)) && Math.abs(Number(preview.pricing.grandTotal)-expectedTotal)<=.02);
+export function verifyOfferPreview(preview, offer) {
+  const evidence = preview?.offerBinding;
+  const expectedFood = (offer?.agreedTotal != null && Number(offer.agreedTotal) > 0)
+    ? Number(offer.agreedTotal)
+    : Number(offer.pricePerPerson) * offer.personCount;
+  const expectedTotal = expectedFood + Number(preview?.pricing?.addOnsTotal || 0) + Number(preview?.pricing?.deliveryFee || 0) + Number(preview?.pricing?.tipAmount || 0) + Number(preview?.pricing?.serviceFee || 0);
+  return Boolean(
+    preview?.pricing &&
+    String(evidence?.requestId) === String(offer.requestId) &&
+    evidence?.quoteRevision === offer.quoteRevision &&
+    Number.isFinite(Number(evidence?.foodTotal)) &&
+    Math.abs(Number(evidence.foodTotal) - expectedFood) <= .02 &&
+    Number.isFinite(Number(preview.pricing.grandTotal)) &&
+    Math.abs(Number(preview.pricing.grandTotal) - expectedTotal) <= .02
+  );
 }

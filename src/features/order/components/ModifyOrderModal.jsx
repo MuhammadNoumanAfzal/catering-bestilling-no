@@ -253,8 +253,13 @@ export default function ModifyOrderModal({
     () => normalizeTime24h(formState.time),
     [formState.time],
   );
+  const [itemEdits, setItemEdits] = useState([]);
+  const isMultiMenuOrder = itemEdits.length > 1;
+  const activeItemEdits = useMemo(() => itemEdits.filter((item) => !item.removed), [itemEdits]);
   const minimumGuests = useMemo(() => minimumModificationGuests(pricingContext?.items), [pricingContext]);
-  const guestCountInvalid = !Number.isInteger(Number(formState.personCount)) || Number(formState.personCount) < minimumGuests;
+  const guestCountInvalid = isMultiMenuOrder
+    ? activeItemEdits.length === 0 || activeItemEdits.some((item) => !Number.isInteger(Number(item.personCount)) || Number(item.personCount) < item.minimumGuests)
+    : !Number.isInteger(Number(formState.personCount)) || Number(formState.personCount) < minimumGuests;
   const minimumGuestMessage = /^(no|nb|nn)/i.test(i18n.language) ? `Minimum antall gjester for denne menyen er ${minimumGuests}.` : `The minimum number of guests for this menu is ${minimumGuests}.`;
   const unchangedSchedule = formState.date === initialValue?.date && normalizedTime === normalizeTime24h(initialValue?.time);
   const unchangedPostalCode = String(formState.postalCode || "").replace(/\s/g, "") === String(initialValue?.postalCode || "").replace(/\s/g, "");
@@ -400,16 +405,54 @@ export default function ModifyOrderModal({
   }, [formState.date, formState.postalCode, normalizedTime, t, vendorProfile, unchangedSchedule, unchangedPostalCode]);
   useEffect(() => {
     if (!initialValue?.orderId) return;
-    let active = true; setPricingContext(null);
+    let active = true; setPricingContext(null); setItemEdits([]);
     graphqlRequest({query: MODIFICATION_PRICING_CONTEXT, variables:{id:initialValue.orderId}})
-      .then(data=>{if(active)setPricingContext(data?.clientOrder || null);})
+      .then(data=>{
+        if(!active) return;
+        const ctx = data?.clientOrder || null;
+        setPricingContext(ctx);
+        const ctxItems = Array.isArray(ctx?.items) ? ctx.items : [];
+        if (ctxItems.length > 0) {
+          setItemEdits(ctxItems.map((it) => ({
+            orderItemId: String(it.id),
+            productId: it.product?.id ? String(it.product.id) : "",
+            productName: it.productName || "Menu",
+            quantity: Math.max(1, Number(it.quantity) || 1),
+            personCount: Math.max(1, Number(it.personCount || ctx?.personCount) || 1),
+            minimumGuests: Math.max(1, Number(it.product?.minimumGuests) || 1),
+            removed: false,
+          })));
+        }
+      })
       .catch(()=>{if(active)setEstimateError(true);});
     return ()=>{active=false;};
   },[initialValue?.orderId]);
+  const serializedItemEdits = useMemo(() => {
+    if (!isMultiMenuOrder) return undefined;
+    return itemEdits.map((it) => ({
+      orderItemId: it.orderItemId,
+      productId: it.productId,
+      productName: it.productName,
+      quantity: it.removed ? 0 : it.quantity,
+      personCount: Math.max(1, Number(it.personCount) || 1),
+      removed: Boolean(it.removed),
+    }));
+  }, [isMultiMenuOrder, itemEdits]);
+  const effectivePersonCountForPreview = useMemo(() => {
+    if (!isMultiMenuOrder) return formState.personCount;
+    if (activeItemEdits.length === 0) return Number(formState.personCount) || 1;
+    return Math.max(1, ...activeItemEdits.map((it) => Number(it.personCount) || 1));
+  }, [isMultiMenuOrder, activeItemEdits, formState.personCount]);
   const estimateInput = useMemo(() => {
-    try { return buildOrderModificationPreviewInput(pricingContext,{...formState,time:normalizedTime}); }
-    catch { return null; }
-  },[pricingContext,formState.date,formState.time,formState.address,formState.addressLine2,formState.city,formState.postalCode,formState.personCount,normalizedTime]);
+    try {
+      return buildOrderModificationPreviewInput(pricingContext, {
+        ...formState,
+        personCount: effectivePersonCountForPreview,
+        time: normalizedTime,
+        ...(serializedItemEdits ? { items: serializedItemEdits } : {}),
+      });
+    } catch { return null; }
+  },[pricingContext,formState.date,formState.time,formState.address,formState.addressLine2,formState.city,formState.postalCode,effectivePersonCountForPreview,serializedItemEdits,normalizedTime]);
   useEffect(() => {
     let active=true;setLiveEstimate(null);setEstimateError(false);
     if(!estimateInput){setEstimateLoading(false);return;}
@@ -459,7 +502,22 @@ export default function ModifyOrderModal({
   };
 
   const handleSubmit = () => {
-    if (!Number.isInteger(Number(formState.personCount)) || Number(formState.personCount) < minimumGuests) {
+    const nb = /^(no|nb|nn)/i.test(i18n.language);
+    if (isMultiMenuOrder) {
+      if (activeItemEdits.length === 0) {
+        setValidationError(nb ? "Bestillingen må ha minst én meny." : "The order must keep at least one menu.");
+        return;
+      }
+      const invalidMenu = activeItemEdits.find((it) => !Number.isInteger(Number(it.personCount)) || Number(it.personCount) < it.minimumGuests);
+      if (invalidMenu) {
+        setValidationError(
+          nb
+            ? `${invalidMenu.productName}: minimum ${invalidMenu.minimumGuests} gjester.`
+            : `${invalidMenu.productName}: minimum ${invalidMenu.minimumGuests} guests required.`,
+        );
+        return;
+      }
+    } else if (!Number.isInteger(Number(formState.personCount)) || Number(formState.personCount) < minimumGuests) {
       setValidationError(t("modifyOrder.minimumGuests", { count: minimumGuests, defaultValue: `Minimum ${minimumGuests} guests required.` }));
       return;
     }
@@ -497,9 +555,10 @@ export default function ModifyOrderModal({
       postalCode: formState.postalCode.trim(),
       date: formState.date,
       time: normalizedTime,
-      personCount: Math.max(1, Number(formState.personCount) || 1),
+      personCount: Math.max(1, Number(effectivePersonCountForPreview) || 1),
       additionalDetails: formState.additionalDetails.trim(),
       expectedInvoiceRevision:currentEstimate.expectedInvoiceRevision,
+      ...(serializedItemEdits ? { items: serializedItemEdits } : {}),
     };
     if(!Number.isSafeInteger(values.expectedInvoiceRevision)||values.expectedInvoiceRevision<0){setValidationError(t("modifyEnhance.estimateError"));return;}
     const fingerprint=JSON.stringify({orderId:initialValue.orderId,...values});
@@ -525,7 +584,14 @@ export default function ModifyOrderModal({
               <div className="col-span-2 border-t border-[#eaddcb] pt-2 sm:col-span-1 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0"><p className="text-[11px] text-[#9d8872]">{amounts.delta<0 ? t('modifyEnhance.decreaseLabel',{defaultValue:i18n.language.startsWith('no')||i18n.language.startsWith('nb')?'Reduksjon i estimert total':'Decrease in estimated total'}) : t("modifyEnhance.difference")}</p><p className="mt-1 text-lg font-semibold tabular-nums">{amounts.delta==null?t("modifyEnhance.unavailable"):(amounts.delta>0?"+":"")+formatCurrency(amounts.delta)}</p></div>
             </div>
             {currentEstimate && amounts.delta < 0 && <p className="mt-3 text-xs leading-5 text-[#786557]">{t('modifyEnhance.decreaseSettlement',{defaultValue:/^(no|nb|nn)/i.test(i18n.language)?'En eventuell tilbakebetaling eller frigivelse m\u00e5 bekreftes etter godkjenning.':'Any refund or release must be confirmed after approval.'})}</p>}
-            {estimateMatchesOrder && currentEstimate?.pricingExplanation && <p className="mt-3 rounded-lg bg-[#f7f2ec] px-3 py-2 text-xs leading-5 text-[#69584a]">{currentEstimate.pricingExplanation}</p>}
+            {estimateMatchesOrder && currentEstimate?.pricingExplanation && <p className="mt-3 rounded-lg bg-[#f7f2ec] px-3 py-2 text-xs leading-5 text-[#69584a]">{(() => {
+              const exp = String(currentEstimate.pricingExplanation || "");
+              if (/^(no|nb|nn)/i.test(i18n.language)) return exp;
+              const perPersonMatch = exp.match(/^Pris beregnet per person for (\d+) gjester\.$/i);
+              if (perPersonMatch) return `Price calculated per person for ${perPersonMatch[1]} guests.`;
+              if (exp.includes("kun fastpris-pakker")) return "This order contains only fixed-price packages, so changing the guest count does not affect the total price.";
+              return exp;
+            })()}</p>}
             {estimateMatchesOrder && Array.isArray(currentEstimate?.items) && currentEstimate.items.length > 0 && <details className="mt-3 border-t border-[#eaddcb] pt-3 text-sm text-[#69584a]"><summary className="cursor-pointer font-semibold">{t('modifyEnhance.pricingBreakdown',{defaultValue:/^(no|nb|nn)/i.test(i18n.language)?'Prisdetaljer':'Price breakdown'})}</summary><ul className="mt-3 space-y-2">{currentEstimate.items.map((item,index)=>{const nb=/^(no|nb|nn)/i.test(i18n.language);const details=[];if(item.unitPrice!=null && item.unitPrice!=='' && Number.isFinite(Number(item.unitPrice)))details.push(formatCurrency(Number(item.unitPrice))+(item.scalesWithGuestCount===true?(nb?' per gjest':' per guest'):(nb?' per enhet':' per item')));if(item.scalesWithGuestCount===true && item.proposedPersonCount!=null)details.push(`${item.proposedPersonCount} ${nb?'gjester':'guests'}`);if(Number(item.quantity)>1)details.push(`${nb?'Antall':'Quantity'}: ${item.quantity}`);return <li key={item.orderItemId || index} className="rounded-lg border border-[#f0e9e1] bg-white px-3 py-3"><div className="flex justify-between gap-3"><span className="font-semibold text-[#382d24]">{item.productName || t('checkoutPage.item')}</span><span className="shrink-0 font-semibold tabular-nums text-[#382d24]">{item.proposedLineTotal!=null && item.proposedLineTotal!=='' && Number.isFinite(Number(item.proposedLineTotal)) ? formatCurrency(Number(item.proposedLineTotal)) : t('modifyEnhance.unavailable')}</span></div>{details.length>0&&<p className="mt-1.5 text-xs leading-5 text-[#78695b]">{details.join(' · ')}</p>}</li>;})}</ul></details>}
             {unchangedGuestTotal && <p role="status" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">{t('modifyEnhance.unchangedGuestTotal',{defaultValue:/^(no|nb|nn)/i.test(i18n.language)?'Antall gjester er endret, men estimert total er uendret. Dette kan skyldes fastpris. Kontroller prisen med leverandøren hvis du forventet en endring.':'The guest count changed, but the estimated total is unchanged. This may be due to fixed pricing. Check the price with the vendor if you expected a change.'})}</p>}
             {currentEstimate?.isEligible === false && <p role="alert" className="mt-3 text-xs text-red-700">{currentEstimate.eligibilityReason || t("modifyEnhance.unavailable")}</p>}
@@ -696,7 +762,113 @@ export default function ModifyOrderModal({
             />
           </label>
 
+          {isMultiMenuOrder ? (
+            <div className="mt-4 space-y-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#a48673]">
+                {/^(no|nb|nn)/i.test(i18n.language) ? "Menyer og antall gjester" : "Menus & guests"}
+              </p>
+              {itemEdits.map((it) => {
+                const nb = /^(no|nb|nn)/i.test(i18n.language);
+                const canRemove = activeItemEdits.length > 1;
+                const updateItemGuests = (nextVal) => {
+                  setValidationError("");
+                  setItemEdits((prev) =>
+                    prev.map((row) =>
+                      row.orderItemId === it.orderItemId
+                        ? { ...row, personCount: nextVal }
+                        : row,
+                    ),
+                  );
+                };
+                const toggleRemove = () => {
+                  setValidationError("");
+                  if (!it.removed && !canRemove) return;
+                  setItemEdits((prev) =>
+                    prev.map((row) =>
+                      row.orderItemId === it.orderItemId
+                        ? { ...row, removed: !row.removed }
+                        : row,
+                    ),
+                  );
+                };
+                return (
+                  <div
+                    key={it.orderItemId}
+                    className={`rounded-xl border p-3.5 transition ${
+                      it.removed
+                        ? "border-red-200 bg-red-50/50 opacity-75"
+                        : "border-[#e6dcd2] bg-[#fcfaf7]"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className={`text-sm font-semibold text-[#26211d] ${it.removed ? "line-through text-[#8c7b6f]" : ""}`}>
+                          {it.productName}
+                        </p>
+                        <p className="text-xs text-[#786a5d]">
+                          {it.removed
+                            ? (nb ? "Merket for fjerning" : "Marked for removal")
+                            : (nb ? `Minimum ${it.minimumGuests} gjester` : `Minimum ${it.minimumGuests} guests`)}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isLoading || isSaving || (!it.removed && !canRemove)}
+                        onClick={toggleRemove}
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                          it.removed
+                            ? "border-[#cf6e38] bg-white text-[#cf6e38] hover:bg-[#fff4ee]"
+                            : "border-red-200 bg-white text-red-700 hover:bg-red-50"
+                        }`}
+                      >
+                        {it.removed
+                          ? (nb ? "Angre" : "Undo")
+                          : (nb ? "Fjern meny" : "Remove")}
+                      </button>
+                    </div>
+                    {!it.removed ? (
+                      <div className="mt-2.5 inline-flex h-9 w-full max-w-[200px] items-center overflow-hidden rounded-[10px] border border-[#dad1c8] bg-white">
+                        <button
+                          type="button"
+                          onClick={() => updateItemGuests(Math.max(it.minimumGuests, Number(it.personCount) - 1))}
+                          disabled={isLoading || isSaving || Number(it.personCount) <= it.minimumGuests}
+                          className="h-full w-10 border-r border-[#dad1c8] text-[16px] text-[#322d29] transition hover:bg-[#faf5f0] disabled:opacity-40"
+                        >
+                          -
+                        </button>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={it.minimumGuests}
+                          step="1"
+                          value={it.personCount}
+                          disabled={isLoading || isSaving}
+                          onChange={(e) => updateItemGuests(e.target.value === "" ? "" : Number(e.target.value))}
+                          onBlur={() => {
+                            if (!Number.isInteger(Number(it.personCount)) || Number(it.personCount) < it.minimumGuests) {
+                              updateItemGuests(it.minimumGuests);
+                            }
+                          }}
+                          className="h-full min-w-0 flex-1 bg-white text-center text-sm font-semibold outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => updateItemGuests(Number(it.personCount) + 1)}
+                          disabled={isLoading || isSaving}
+                          className="h-full w-10 border-l border-[#dad1c8] text-[16px] text-[#322d29] transition hover:bg-[#faf5f0]"
+                        >
+                          +
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {!isMultiMenuOrder ? (
             <label className="block min-w-0">
               <span className="type-subpara mb-2 block text-[#2d2d2d]">
                 {t("orderConfirmed.personCount")}
@@ -729,6 +901,7 @@ export default function ModifyOrderModal({
               </div>
               {pricingContext && <p id="minimum-guests-help" role={guestCountInvalid ? "alert" : undefined} className={`mt-2 text-sm ${guestCountInvalid ? "text-red-700" : "text-[#786a5d]"}`}>{minimumGuestMessage}</p>}
             </label>
+            ) : null}
 
             <label className="block min-w-0">
               <span className="type-subpara mb-2 block break-words text-[#2d2d2d]">

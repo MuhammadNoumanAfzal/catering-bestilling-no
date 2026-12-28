@@ -859,7 +859,7 @@ export function useCheckoutPage() {
   }, [checkoutAvailabilityMessage]);
 
   const handleTypeChange = (nextType) => {
-    navigate(`/checkout/${nextType}`);
+    navigate(`/checkout/${nextType}${location.search || ""}`);
   };
 
   const applySavedAddress = (type, addressId) => {
