@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { formatCurrency } from "../../menu/utils/formatters";
 import { FiStar } from "react-icons/fi";
 import { displayProductRating } from "../../menu/utils/productRating.js";
+import { descriptionText } from "../../../components/shared/descriptionFormatting.js";
 
 export default function VendorMenuItemCard({ item, onClick }) {
   const { t } = useTranslation();
@@ -49,14 +50,17 @@ export default function VendorMenuItemCard({ item, onClick }) {
 
         {item.detailLines?.length ? (
           <div className="space-y-1.5">
-            {item.detailLines.slice(0, 2).map((detail) => (
-              <p
-                key={detail}
-                className="line-clamp-2 text-[0.9rem] leading-5 text-[#746b63]"
-              >
-                {detail}
-              </p>
-            ))}
+            {item.detailLines.slice(0, 2).map((detail) => {
+              const cleanDetail = descriptionText(detail);
+              return cleanDetail ? (
+                <p
+                  key={detail}
+                  className="line-clamp-2 text-[0.9rem] leading-5 text-[#746b63]"
+                >
+                  {cleanDetail}
+                </p>
+              ) : null;
+            })}
           </div>
         ) : null}
 
